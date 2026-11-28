@@ -37,6 +37,53 @@ export function clipToRange(
 	return { start: clippedStart, end: clippedEnd };
 }
 
+/** Merge overlapping or touching intervals into a minimal set. */
+export function mergeIntervals(
+	intervals: { start: Date; end: Date }[]
+): { start: Date; end: Date }[] {
+	const sorted = intervals
+		.filter((interval) => interval.end.getTime() > interval.start.getTime())
+		.sort((a, b) => a.start.getTime() - b.start.getTime());
+	const merged: { start: Date; end: Date }[] = [];
+	for (const interval of sorted) {
+		const last = merged.at(-1);
+		if (!last) {
+			merged.push({ start: interval.start, end: interval.end });
+			continue;
+		}
+		if (interval.start.getTime() <= last.end.getTime()) {
+			if (interval.end.getTime() > last.end.getTime()) last.end = interval.end;
+		} else {
+			merged.push({ start: interval.start, end: interval.end });
+		}
+	}
+	return merged;
+}
+
+/** Return the gaps within [rangeStart, rangeEnd] not covered by the given intervals. */
+export function invertIntervals(
+	rangeStart: Date,
+	rangeEnd: Date,
+	intervals: { start: Date; end: Date }[]
+): { start: Date; end: Date }[] {
+	const clipped = intervals
+		.map((interval) => clipToRange(interval.start, interval.end, rangeStart, rangeEnd))
+		.filter((interval): interval is { start: Date; end: Date } => interval !== null)
+		.sort((a, b) => a.start.getTime() - b.start.getTime());
+	const gaps: { start: Date; end: Date }[] = [];
+	let cursor = rangeStart.getTime();
+	for (const interval of clipped) {
+		if (interval.start.getTime() > cursor) {
+			gaps.push({ start: new Date(cursor), end: interval.start });
+		}
+		cursor = Math.max(cursor, interval.end.getTime());
+	}
+	if (cursor < rangeEnd.getTime()) {
+		gaps.push({ start: new Date(cursor), end: rangeEnd });
+	}
+	return gaps;
+}
+
 /** Start (00:00) and end (next 00:00) of the calendar day that `date` belongs to. */
 export function dayBounds(date: DateTime): { start: Date; end: Date } {
 	const start = date.startOf('day');

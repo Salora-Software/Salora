@@ -34,6 +34,7 @@
 		timezone,
 		hourHeight = 96,
 		selection = null,
+		unavailable,
 		class: className,
 		onEventChange,
 		onEventDelete,
@@ -50,6 +51,7 @@
 		timezone: string;
 		hourHeight?: number;
 		selection?: CalendarSelection | null;
+		unavailable?: Map<string, { start: Date; end: Date }[]>;
 		class?: string;
 		onEventChange: EventChangeHandler;
 		onEventDelete: EventDeleteHandler;
@@ -255,9 +257,12 @@
 						class="border-border/70 relative min-w-[130px] flex-1 border-l"
 						style={`background-image: repeating-linear-gradient(to bottom, var(--calendar-grid-line) 0 1px, transparent 1px ${hourHeight}px), repeating-linear-gradient(to bottom, var(--calendar-grid-line-sub) 0 1px, transparent 1px ${snapPx}px);`}
 					>
-						{#if day.availableMinutes === 0}
-							<div class="calendar-offshift pointer-events-none absolute inset-0"></div>
-						{/if}
+						{#each unavailable?.get(dayKey(day)) ?? [] as block (block.start.getTime())}
+							<div
+								class="calendar-offshift pointer-events-none absolute inset-x-0 rounded-sm"
+								style={`top: ${topPx(day, block.start)}px; height: ${heightPx(day, block.start, block.end)}px;`}
+							></div>
+						{/each}
 
 						<div
 							class="absolute inset-0 z-[1] cursor-crosshair touch-none"

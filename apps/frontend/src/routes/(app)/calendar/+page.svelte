@@ -29,6 +29,8 @@
 		weekBounds,
 		overlapMinutes,
 		clipToRange,
+		mergeIntervals,
+		invertIntervals,
 		dayMinutes,
 		dateKey
 	} from '$lib/components/calendar/time';
@@ -280,6 +282,32 @@
 		}));
 	});
 
+	const weekUnavailable = $derived.by(() => {
+		const map = new Map<string, { start: Date; end: Date }[]>();
+		for (const column of weekColumns) {
+			const open: { start: Date; end: Date }[] = [];
+			for (const member of sortedMembers) {
+				const closed: { start: Date; end: Date }[] = [];
+				for (const entry of rawDisabled) {
+					if (memberIdForDisabledEntry(entry) !== member.id) continue;
+					for (const interval of entry.date ?? []) {
+						const dates = intervalDates(interval);
+						if (!dates) continue;
+						const clipped = clipToRange(dates.start, dates.end, column.dayStart, column.dayEnd);
+						if (clipped) closed.push(clipped);
+					}
+				}
+				open.push(...invertIntervals(column.dayStart, column.dayEnd, closed));
+			}
+			const merged = mergeIntervals(open);
+			map.set(
+				String(column.dayStart.getTime()),
+				invertIntervals(column.dayStart, column.dayEnd, merged)
+			);
+		}
+		return map;
+	});
+
 	function updateItems(updater: (items: any[]) => any[]): (oldData: any) => any {
 		return (oldData: any) => {
 			if (!oldData) return oldData;
@@ -505,6 +533,7 @@
 						services={activeBranch?.services ?? []}
 						members={activeBranch?.members ?? []}
 						{timezone}
+						unavailable={weekUnavailable}
 						onSelectDay={openDay}
 						{selection}
 						onSelectionChange={handleSelectionChange}

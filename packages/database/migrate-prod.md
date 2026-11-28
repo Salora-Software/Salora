@@ -115,8 +115,7 @@ a later `migrations apply` does not try to run it again:
 ```bash
 npx wrangler d1 execute DB --remote --env prod --file=./drizzle/0009_pale_scream.sql
 
-npx wrangler d1 execute DB --remote --env prod --command \
-  "INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0009_pale_scream.sql');"
+npx wrangler d1 execute DB --remote --env prod --command "INSERT INTO d1_migrations (name) VALUES ('0001_long_tag.sql'), ('0002_certain_vindicator.sql'), ('0003_yummy_nightshade.sql'), ('0004_secret_tyrannus.sql'), ('0005_freezing_hardball.sql'), ('0006_add_comm_setting_unique.sql'), ('0007_strong_puck.sql'), ('0008_lively_moonstone.sql'), ('0009_pale_scream.sql');"
 ```
 
 > `0009_pale_scream.sql` uses `CREATE ... INDEX IF NOT EXISTS`, so it can be

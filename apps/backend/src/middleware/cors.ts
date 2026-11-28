@@ -1,19 +1,52 @@
 import type { Env } from "@/lib/env";
 import { cors } from "hono/cors";
+import type { MiddlewareHandler } from "hono";
 
-export function createCorsMiddleware(env: Env) {
-  const allowedOrigins = env.TRUSTED_IPS.map((o) => o.trim().replace(/\/$/, "")).filter(
-    Boolean,
+/**
+ * Public, unauthenticated ORPC procedures used by the embeddable booking
+ * widget. They may be called from any origin, so they get `*` CORS without
+ * credentials (the widget does not send cookies).
+ */
+const PUBLIC_WIDGET_PATHS = [
+  "/orpc/v1/organisation/getOrganisation",
+  "/orpc/v1/appointment/getAvailability",
+  "/orpc/v1/appointment/getOccupancy",
+  "/orpc/v1/appointment/createBooking",
+];
+
+const isPublicWidgetPath = (path: string): boolean => {
+  const normalized = path.replace(/^\/api(?=\/)/, "");
+  return PUBLIC_WIDGET_PATHS.some(
+    (publicPath) =>
+      normalized === publicPath ||
+      normalized.startsWith(`${publicPath}/`) ||
+      normalized.startsWith(`${publicPath}?`),
   );
+};
 
-  return cors({
+export function createCorsMiddleware(env: Env): MiddlewareHandler {
+  const allowedOrigins = env.TRUSTED_IPS.map((o) =>
+    o.trim().replace(/\/$/, ""),
+  ).filter(Boolean);
+
+  // Public widget API: any origin, no credentials.
+  const publicCors = cors({
+    origin: "*",
+    allowMethods: ["GET", "POST", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Accept", "x-orpc-source"],
+    credentials: false,
+    maxAge: 86400,
+  });
+
+  // Everything else (auth, admin tRPC/ORPC): credentialed allowlist.
+  const privateCors = cors({
     origin: (origin) => {
-      // Server-to-server requests / Postman sturen soms geen Origin header mee
+      // Server-to-server requests / Postman rarely send an Origin header.
       if (!origin) return allowedOrigins[0] || "*";
 
       const cleanOrigin = origin.trim().replace(/\/$/, "");
 
-      // In dev mode kun je altijd localhost toestaan als fallback
+      // In dev, always allow localhost as a fallback.
       if (
         allowedOrigins.includes(cleanOrigin) ||
         cleanOrigin.includes("localhost")
@@ -24,7 +57,7 @@ export function createCorsMiddleware(env: Env) {
       return null;
     },
     allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    // 2. Geef alle benodigde headers vrij voor Better-Auth en oRPC
+    // Allow the headers needed for Better-Auth and ORPC.
     allowHeaders: [
       "Content-Type",
       "Authorization",
@@ -34,7 +67,10 @@ export function createCorsMiddleware(env: Env) {
       "Accept",
       "x-orpc-source",
     ],
-    credentials: true, // Noodzakelijk voor Better-Auth cookies & sessions
+    credentials: true,
     maxAge: 86400,
   });
+
+  return (c, next) =>
+    isPublicWidgetPath(c.req.path) ? publicCors(c, next) : privateCors(c, next);
 }

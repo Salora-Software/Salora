@@ -72,6 +72,7 @@
 	let nowMinutes = $state(0);
 	let lastScrollKey = '';
 	let dragPos = $state<Record<string, { x: number; y: number }>>({});
+	let openEditId = $state<string | null>(null);
 
 	function selectionBlock(rangeStart: Date): { top: number; height: number } | null {
 		if (!selection) return null;
@@ -267,12 +268,12 @@
 						{/each}
 
 						<div
-							class="absolute inset-0 z-[1] cursor-default touch-none"
+							class="absolute inset-0 z-[1] cursor-default touch-auto"
 							use:dragSelect={{
 								hourHeight,
 								dayStart: day.dayStart,
 								snapMinutes: 15,
-								disabled: locked,
+								disabled: locked || openEditId !== null,
 								onPreview: (range) => {
 									onSelectionChange?.(
 										range
@@ -330,6 +331,10 @@
 									{timezone}
 									onSave={(id, data) => onEventSave(id, data)}
 									onDelete={(id) => onEventDelete(id)}
+									onOpenChange={(open) => {
+										if (open) openEditId = event.id;
+										else if (openEditId === event.id) openEditId = null;
+									}}
 								>
 									<BookingCard
 										{event}

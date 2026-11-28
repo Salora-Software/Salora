@@ -79,7 +79,7 @@
 				<CalendarIcon size={16} class="text-muted-foreground shrink-0" />
 				<span class="truncate">{formattedDate}</span>
 			</Popover.Trigger>
-			<Popover.Content class="w-auto p-0" align="start">
+			<Popover.Content class="w-auto p-0" align="start" side="right">
 				<Calendar locale={language} type="single" bind:value={calendarDate} />
 			</Popover.Content>
 		</Popover.Root>

@@ -10,17 +10,23 @@ export type DragSelectConfig = {
 };
 
 const MINUTES_PER_DAY = 24 * 60;
+const TAP_THRESHOLD = 8;
 
 /**
- * Click-or-drag on an empty grid column to create a time range. A plain click
- * creates a single snap-sized slot; dragging selects a longer range. The
- * popover opens once the selection is finished, anchored below the selection.
+ * Click-or-drag on an empty grid column to create a time range.
+ *
+ * - Mouse/pen: click creates a single slot, dragging selects a longer range.
+ * - Touch: only a tap creates a slot; dragging is left to the browser so the
+ *   calendar can still be scrolled/panned.
+ *
+ * The popover opens once the selection is finished, anchored below it.
  */
 export function dragSelect(node: HTMLElement, config: DragSelectConfig) {
 	let cfg = config;
 	let anchorMin = 0;
 	let currentMin = 0;
 	let active = false;
+	let touchStart: { x: number; y: number } | null = null;
 
 	const step = () => cfg.snapMinutes ?? 15;
 
@@ -37,6 +43,13 @@ export function dragSelect(node: HTMLElement, config: DragSelectConfig) {
 		const end = Math.max(anchorMin, currentMin);
 		const endMin = Math.min(MINUTES_PER_DAY, end <= start ? start + step() : end);
 		return { startMin: start, endMin };
+	}
+
+	function datesFor(startMin: number, endMin: number): { start: Date; end: Date } {
+		return {
+			start: new Date(cfg.dayStart.getTime() + startMin * 60000),
+			end: new Date(cfg.dayStart.getTime() + endMin * 60000)
+		};
 	}
 
 	function buildAnchor(startMin: number, endMin: number): SelectionAnchor {
@@ -59,8 +72,24 @@ export function dragSelect(node: HTMLElement, config: DragSelectConfig) {
 		};
 	}
 
+	function createSlot(minutes: number) {
+		anchorMin = minutes;
+		currentMin = minutes + step();
+		const range = normalized();
+		cfg.onPreview(range);
+		const dates = datesFor(range.startMin, range.endMin);
+		cfg.onCreate(dates.start, dates.end, buildAnchor(range.startMin, range.endMin));
+	}
+
 	function onPointerDown(event: PointerEvent) {
 		if (cfg.disabled) return;
+
+		if (event.pointerType === 'touch') {
+			// Let the browser handle scrolling; a tap is resolved on pointerup.
+			touchStart = { x: event.clientX, y: event.clientY };
+			return;
+		}
+
 		if (event.button !== 0) return;
 		active = true;
 		anchorMin = minuteAt(event.clientY);
@@ -71,12 +100,28 @@ export function dragSelect(node: HTMLElement, config: DragSelectConfig) {
 	}
 
 	function onPointerMove(event: PointerEvent) {
+		if (touchStart) {
+			const moved =
+				Math.abs(event.clientX - touchStart.x) > TAP_THRESHOLD ||
+				Math.abs(event.clientY - touchStart.y) > TAP_THRESHOLD;
+			if (moved) touchStart = null;
+			return;
+		}
 		if (!active) return;
 		currentMin = minuteAt(event.clientY);
 		cfg.onPreview(normalized());
 	}
 
 	function onPointerUp(event: PointerEvent) {
+		if (touchStart) {
+			const moved =
+				Math.abs(event.clientX - touchStart.x) > TAP_THRESHOLD ||
+				Math.abs(event.clientY - touchStart.y) > TAP_THRESHOLD;
+			touchStart = null;
+			if (!moved) createSlot(minuteAt(event.clientY));
+			return;
+		}
+
 		if (!active) return;
 		active = false;
 		try {
@@ -86,14 +131,15 @@ export function dragSelect(node: HTMLElement, config: DragSelectConfig) {
 		}
 		const { startMin, endMin } = normalized();
 		cfg.onPreview({ startMin, endMin });
-		cfg.onCreate(
-			new Date(cfg.dayStart.getTime() + startMin * 60000),
-			new Date(cfg.dayStart.getTime() + endMin * 60000),
-			buildAnchor(startMin, endMin)
-		);
+		const dates = datesFor(startMin, endMin);
+		cfg.onCreate(dates.start, dates.end, buildAnchor(startMin, endMin));
 	}
 
 	function onPointerCancel() {
+		if (touchStart) {
+			touchStart = null;
+			return;
+		}
 		if (!active) return;
 		active = false;
 		cfg.onPreview(null);

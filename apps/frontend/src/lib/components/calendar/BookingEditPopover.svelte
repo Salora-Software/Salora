@@ -34,6 +34,7 @@
 		onCreate,
 		onDelete,
 		onChange,
+		onOpenChange,
 		children
 	}: {
 		event: CalendarEvent;
@@ -48,6 +49,7 @@
 		onCreate?: (data: BookingEditData) => Promise<void> | void;
 		onDelete?: (id: string) => Promise<void> | void;
 		onChange?: (data: BookingEditData) => void;
+		onOpenChange?: (open: boolean) => void;
 		children: Snippet;
 	} = $props();
 
@@ -115,6 +117,10 @@
 			}
 		}
 		prevOpen = open;
+	});
+
+	$effect(() => {
+		onOpenChange?.(open);
 	});
 
 	$effect(() => {
@@ -193,7 +199,7 @@
 		class="w-80 p-0"
 		sideOffset={8}
 		align="start"
-		side="bottom"
+		side="right"
 		customAnchor={anchor ?? undefined}
 		onInteractOutside={(e) => {
 			if (hasChanges) {

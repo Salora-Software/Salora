@@ -1,8 +1,9 @@
 <script lang="ts">
-	import CircleUser from 'lucide-svelte/icons/circle-user';
-	import Menu from 'lucide-svelte/icons/menu';
-	import Package2 from 'lucide-svelte/icons/package-2';
-	import Search from 'lucide-svelte/icons/search';
+	import { getBranchesContext } from '$lib/context/branches-context';
+	import CircleUser from '@solar-icons/svelte/linear/user-circle';
+	import Menu from '@solar-icons/svelte/linear/hamburger-menu';
+	import Package2 from '@solar-icons/svelte/linear/box-minimalistic';
+	import Search from '@solar-icons/svelte/linear/magnifier';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
@@ -12,117 +13,43 @@
 	import { t } from '$lib/translation.js';
 	import { Separator } from '$lib/components/ui/separator/index';
 	import * as Select from '$lib/components/ui/select/index';
-	import TimeSlotScheduler from '$lib/components/ui/time-slot-scheduler/time-slot-scheduler.svelte';
-	import { Loader } from 'lucide-svelte';
+	import TimeSlotScheduler, {
+		type TimeSlot
+	} from '$lib/components/ui/time-slot-scheduler/time-slot-scheduler.svelte';
+	import Loader from '@solar-icons/svelte/linear/loader';
 	import { toast } from 'svelte-sonner';
-	import { onMount } from 'svelte';
-	import { trpc } from '$lib/trpc.js';
+	import { orpc } from '$lib/orpc.js';
+	import { toBusinessHours } from '$lib/utils';
 	let { data } = $props();
-	const defaultBusinessLayout = [
-		{
-			day: 1,
-			openHour: '',
-			openMinute: '',
-			closeHour: '',
-			closeMinute: ''
-		},
-		{
-			day: 2,
-			openHour: '',
-			openMinute: '',
-			closeHour: '',
-			closeMinute: ''
-		},
-		{
-			day: 3,
-			openHour: '',
-			openMinute: '',
-			closeHour: '',
-			closeMinute: ''
-		},
-		{
-			day: 4,
-			openHour: '',
-			openMinute: '',
-			closeHour: '',
-			closeMinute: ''
-		},
-		{
-			day: 5,
-			openHour: '',
-			openMinute: '',
-			closeHour: '',
-			closeMinute: ''
-		}
-	];
-	let businessHours:
-		| {
-				id?: string;
-				day: number;
-				openHour: string;
-				openMinute: string;
-				closeHour: string;
-				closeMinute: string;
-		  }[]
-		| [] = $state([...defaultBusinessLayout]);
+	const branchesState = getBranchesContext();
+	const defaultBusinessLayout: TimeSlot[] = [1, 2, 3, 4, 5].map((day) => ({
+		day,
+		openTime: '',
+		closeTime: ''
+	}));
+	let businessHours = $state<TimeSlot[]>(defaultBusinessLayout.map((slot) => ({ ...slot })));
 	let loading = $state(false);
 	let pendingDeletion: string[] = $state([]);
 	async function updateOpeningTimes() {
 		pendingDeletion = [];
 		if (!activeBranch) return;
-		await data.branchesState.updateOpeningTimes();
+		await branchesState.updateOpeningTimes();
 		if (activeBranch.openingTimes.length == 0) {
-			businessHours = [...defaultBusinessLayout];
+			businessHours = defaultBusinessLayout.map((slot) => ({ ...slot }));
 			return;
 		}
-		businessHours = activeBranch.openingTimes.map((slot) => {
-			const [openHour, openMinute] = slot.startTimeLocal.split(':');
-			const [closeHour, closeMinute] = slot.endTimeLocal.split(':');
-			return {
-				id: slot.id,
-				day: slot.dayOfWeek,
-				openHour,
-				openMinute,
-				closeHour,
-				closeMinute
-			};
-		});
+		businessHours = toBusinessHours(activeBranch.openingTimes, activeBranch.timeZone);
+		if (businessHours.length == 0) {
+			businessHours = defaultBusinessLayout.map((slot) => ({ ...slot }));
+		}
 	}
-	onMount(async () => {
-		activeBranch = data.branchesState.getActiveBranch();
-		if (activeBranch)
-			businessHours = activeBranch.openingTimes.map((slot) => {
-				const [openHour, openMinute] = slot.startTimeLocal.split(':');
-				const [closeHour, closeMinute] = slot.endTimeLocal.split(':');
-				return {
-					id: slot.id,
-					day: slot.dayOfWeek,
-					openHour,
-					openMinute,
-					closeHour,
-					closeMinute
-				};
-			});
-		updateOpeningTimes();
-	});
+	const activeBranch = $derived(branchesState.activeBranch);
 
-	let activeBranch = $state(data.branchesState.getActiveBranch());
-	updateOpeningTimes();
-	data.branchesState.onBranchChange(() => {
-		activeBranch = data.branchesState.getActiveBranch();
-		if (activeBranch)
-			businessHours = activeBranch.openingTimes.map((slot) => {
-				const [openHour, openMinute] = slot.startTimeLocal.split(':');
-				const [closeHour, closeMinute] = slot.endTimeLocal.split(':');
-				return {
-					id: slot.id,
-					day: slot.dayOfWeek,
-					openHour,
-					openMinute,
-					closeHour,
-					closeMinute
-				};
-			});
+	$effect(() => {
+		const branch = activeBranch;
+		if (branch) {
+			businessHours = toBusinessHours(branch.openingTimes, branch.timeZone);
+		}
 		updateOpeningTimes();
 	});
 </script>
@@ -148,20 +75,23 @@
 		loading = true;
 		try {
 			if (!activeBranch) throw new Error('No active branch');
-			const updatedTimes = await trpc.v1.authenticated.schedule.updateOpeningTimes.mutate({
+			const filledSlots = businessHours.filter((slot) => slot.openTime && slot.closeTime);
+			const updatedTimes = await orpc.v1.schedule.updateOpeningTimes({
 				organizationId: activeBranch.id,
 				removeItems: pendingDeletion,
-				openingTimes: businessHours.map((slot, index) => ({
+				openingTimes: filledSlots.map((slot) => ({
 					id: slot.id,
-					dayOfWeek: slot.day,
-					startTimeLocal: `${slot.openHour}:${slot.openMinute}`,
-					endTimeLocal: `${slot.closeHour}:${slot.closeMinute}`
+					dayOfWeek: Number(slot.day),
+					startTimeLocal: slot.openTime.padStart(5, '0'),
+					endTimeLocal: slot.closeTime.padStart(5, '0')
 				}))
 			});
 			activeBranch.openingTimes = updatedTimes;
-			data.branchesState.updateActiveBranch(activeBranch);
+			branchesState.updateActiveBranch(activeBranch);
+			pendingDeletion = [];
 			toast.success(`Succesvol bijgewerkt`);
 		} catch (error) {
+			toast.error('Opslaan van de openingstijden is mislukt');
 		} finally {
 			loading = false;
 		}

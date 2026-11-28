@@ -1,7 +1,7 @@
 /// <reference path="../worker-configuration.d.ts" />
+declare const __APP_VERSION__: string;
 import type { Auth } from '@salora/auth';
 import type { DatabaseType } from '@salora/database';
-import type { EmailQueueMessage } from '@salora/mailer';
 
 declare global {
 	namespace App {
@@ -13,11 +13,13 @@ declare global {
 			ip?: string;
 			db: DatabaseType;
 			auth: Auth;
-			emailQueue?: Queue<EmailQueueMessage>;
 		}
 		// interface PageState {}
 		interface Platform {
 			env?: Env;
+			ctx: ExecutionContext;
+			context: ExecutionContext;
+			caches: CacheStorage;
 		}
 	}
 }
@@ -26,17 +28,17 @@ declare module 'next-auth' {
 	 * The shape of the user object returned in the OAuth providers' `profile` callback,
 	 * or the second parameter of the `session` callback, when using a database.
 	 */
-	interface User { }
+	interface User {}
 	/**
 	 * The shape of the account object returned in the OAuth providers' `account` callback,
 	 * Usually contains information about the provider being used, like OAuth tokens (`access_token`, etc).
 	 */
-	interface Account { }
+	interface Account {}
 
 	/**
 	 * Returned by `useSession`, `auth`, contains information about the active session.
 	 */
-	interface Session { }
+	interface Session {}
 }
 
 import type { Cloudflare } from '@cloudflare/workers-types';

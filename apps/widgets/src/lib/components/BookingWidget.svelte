@@ -2,7 +2,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Separator } from '$lib/components/ui/separator/';
-	import { Clock, CreditCard, LoaderCircle, ShoppingBag, UserRound } from 'lucide-svelte';
+	import { Clock, CreditCard, LoaderCircle, ShoppingBag, UserRound } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { getLocalTimeZone, today, type DateValue } from '@internationalized/date';
 	import { Calendar } from '$lib/components/ui/calendar/index.js';
@@ -23,11 +23,10 @@
 		saveContactToLocalStorage,
 		loadContactFromLocalStorage,
 		type BookingValues,
-		type BookingButton,
-		type TRPCClient
+		type BookingButton
 	} from '$lib/booking-utils.js';
 	import { tick, getContext } from 'svelte';
-	import type { RouterOutput } from '@salora/trpc-types';
+	import type { ORPCClient, ORPCRouterOutput, RouterOutput } from '@salora/shared-types';
 	import { DateTime, type Interval } from 'luxon';
 	import ScrollArea from './ui/scroll-area/scroll-area.svelte';
 	import type { Attachment } from 'svelte/attachments';
@@ -50,7 +49,7 @@
 	});
 
 	interface Props {
-		branch: RouterOutput['v1']['getBranch'];
+		branch: RouterOutput['v1']['getBranch'] & { requiredBookingFields?: string[] };
 		collapsed?: boolean;
 		cardWidth?: number;
 		onCollapsedChange?: (collapsed: boolean) => void;
@@ -58,7 +57,7 @@
 
 	let { branch, collapsed = $bindable(false), cardWidth = $bindable(0) }: Props = $props();
 
-	const trpc = getContext<TRPCClient>('trpc');
+	const orpc = getContext<ORPCClient>('orpc');
 
 	const monthOptions = [
 		'Januari',
@@ -125,7 +124,7 @@
 				}
 
 				occupancyData = await loadOccupancy(
-					trpc,
+					orpc,
 					new Date().getFullYear(),
 					new Date().getMonth() + 1,
 					bookingState.appointment.value,
@@ -153,7 +152,7 @@
 			active: false,
 			selected: false,
 			onNext: async () => {
-				if (!validateBookingStep('Jouw informatie', bookingState)) {
+				if (!validateBookingStep('Jouw informatie', bookingState, branch.requiredBookingFields)) {
 					return false;
 				}
 				saveContactToLocalStorage(bookingState.contact);
@@ -169,9 +168,9 @@
 	);
 	let maxSelectableDate = $derived(today(getLocalTimeZone()).add({ days: branch.bookingPeriod }));
 	let occupancyData = $state<RouterOutput['appointment']['getOccupancy'] | undefined>(undefined);
-	let availabilityData = $state<RouterOutput['appointment']['getAvailability'] | undefined>(
-		undefined
-	);
+	let availabilityData = $state<
+		ORPCRouterOutput['v1']['appointment']['getAvailability'] | undefined
+	>(undefined);
 
 	let selectedService = $derived(
 		branch?.services.find((service: any) => service.id === bookingState.appointment.value)
@@ -180,12 +179,13 @@
 	// Reinvented: Get timeslots for a specific date (no caching)
 	function getTimeSlotsForDate(date: DateValue) {
 		if (!availabilityData) return [];
-		return availabilityData.slots.map((slot) => ({
-			interval: slot.interval,
-			start: slot.interval.start,
-			end: slot.interval.end,
-			available: slot.available
-		}));
+		return availabilityData.slots;
+	}
+
+	function sortTimeSlots(timeSlots: NonNullable<typeof availabilityData>['slots']) {
+		return [...timeSlots].sort(
+			(a, b) => (a.interval.start?.toMillis() || 0) - (b.interval.start?.toMillis() || 0)
+		);
 	}
 
 	function isDateDisabled(date: DateValue): boolean {
@@ -215,7 +215,7 @@
 
 		selectedStep = bookingSteps[index];
 		if (!selectedStep) {
-			const result = await createBooking(trpc, bookingState, branch);
+			const result = await createBooking(orpc, bookingState, branch);
 			if (!result.success) {
 				bookingSteps = bookingSteps.map((step, i) => ({
 					...step,
@@ -354,7 +354,7 @@
 							<div class="flex flex-wrap items-center justify-center gap-4">
 								{#each branch.members as employee}
 									<div class="flex flex-col items-center gap-2">
-										<Avatar.Root class="h-[64px] w-[64px] rounded-[5px]">
+										<Avatar.Root class="h-16 w-16 rounded-[5px]">
 											<Avatar.Image src="/images/user.svg" alt="@shadcn" />
 											<Avatar.Fallback>
 												<img src="/images/placeholder-small.svg" alt="" />
@@ -366,7 +366,7 @@
 									</div>
 								{/each}
 								<div class="flex flex-col items-center gap-2">
-									<Avatar.Root class="h-[64px] w-[64px] rounded-[5px]">
+									<Avatar.Root class="h-16 w-16 rounded-[5px]">
 										<Avatar.Image src="/images/user.svg" alt="@shadcn" />
 										<Avatar.Fallback>
 											<img src="/images/placeholder-small.svg" alt="" />
@@ -379,7 +379,7 @@
 							<ScrollArea
 								id="calendar-scroll-area"
 								bind:ref={scrollAreaEl}
-								class="h-[349px] [&>[data-scroll-area-scrollbar]]:!fixed [&>[data-scroll-area-scrollbar]]:!right-[2px] [&>[data-scroll-area-scrollbar]]:py-[2.5px]"
+								class="h-87.25 *:data-scroll-area-scrollbar:fixed! *:data-scroll-area-scrollbar:right-0.5! *:data-scroll-area-scrollbar:py-[2.5px]"
 							>
 								<Calendar
 									type="single"
@@ -402,17 +402,19 @@
 										).setZone(branch?.timeZone || 'utc', { keepLocalTime: true });
 
 										availabilityData = await loadDayAvailability(
-											trpc,
+											orpc,
 											luxonDate,
 											bookingState.appointment.value,
 											branch?.id
 										);
 										bookingState.date.loading = false;
 
-										// Wacht tot Svelte de DOM geüpdatet heeft
+										// Wait for Svelte to flush the DOM updates.
 										await tick();
 
-										// requestAnimationFrame zorgt dat de browser de layout/hoogte daadwerkelijk gerenderd heeft
+										// requestAnimationFrame lets the browser finish layout so
+										// scrollHeight is accurate. Query through the bound element
+										// so this also works inside a shadow DOM.
 										requestAnimationFrame(() => {
 											if (scrollAreaEl) {
 												const viewport =
@@ -435,7 +437,7 @@
 											bookingState.date.calendarValue = undefined;
 										}
 										occupancyData = await loadOccupancy(
-											trpc,
+											orpc,
 											year,
 											month,
 											bookingState.appointment.value,
@@ -454,7 +456,7 @@
 											.toFormat('cccc, dd MMMM yyyy')}
 									</h3>
 									<div class="mb-2 grid grid-cols-2 gap-2">
-										{#each getTimeSlotsForDate(bookingState.date.calendarValue).sort((a, b) => (a.start?.toMillis() || 0) - (b.start?.toMillis() || 0)) as slot}
+										{#each sortTimeSlots(getTimeSlotsForDate(bookingState.date.calendarValue)) as slot}
 											<button
 												disabled={!slot.available}
 												class:bg-widget-time-slot-selected={bookingState.date.timeValue?.equals(
@@ -463,23 +465,19 @@
 												class:text-white={bookingState.date.timeValue?.equals(slot.interval)}
 												onclick={() => {
 													if (!slot.available) return;
-													if (slot.interval.isValid) {
-														bookingState.date.timeValue = slot.interval;
-														goToStep(index + 1, false);
-													}
+													bookingState.date.timeValue = slot.interval;
+													goToStep(index + 1, false);
 												}}
-												class="border-widget-input-border text-widget-content-text bg-widget-time-slot-bg hover:bg-widget-time-slot-hover h-10 w-full rounded-md border transition-all duration-100 disabled:cursor-not-allowed disabled:border-none disabled:!bg-transparent disabled:hover:bg-transparent"
+												class="border-widget-input-border text-widget-content-text bg-widget-time-slot-bg hover:bg-widget-time-slot-hover h-10 w-full rounded-md border transition-all duration-100 disabled:cursor-not-allowed disabled:border-none disabled:bg-transparent! disabled:hover:bg-transparent"
 											>
-												{slot.start?.setZone(branch?.timeZone || 'utc').toFormat('HH:mm')} - {slot.end
-													?.setZone(branch?.timeZone || 'utc')
-													.toFormat('HH:mm')}
+												{slot.interval?.toFormat('HH:mm')}
 											</button>
 										{/each}
 									</div>
 								{/if}
 							</ScrollArea>
 						{:else if selectedStep?.name == 'Jouw informatie'}
-							<ContactStep bind:bookingState />
+							<ContactStep bind:bookingState requiredFields={branch.requiredBookingFields} />
 						{:else if selectedStep?.name == 'Betaling'}
 							<PaymentStep {bookingState} {branch} />
 						{/if}
@@ -499,7 +497,7 @@
 								onclick={() => goToStep(index - 1, false)}>Terug</Button
 							>
 							<Button
-								class="widget-button ml-auto w-[94px]"
+								class="widget-button ml-auto w-23.5"
 								disabled={isLoadingNextStep}
 								onclick={async () => {
 									isLoadingNextStep = true;

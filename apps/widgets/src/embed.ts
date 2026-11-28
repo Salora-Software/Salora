@@ -37,12 +37,14 @@ script?.parentNode?.insertBefore(container, script);
 
 const scriptEl = script instanceof HTMLScriptElement ? script : null;
 const branchId =
-	scriptEl?.dataset.id || scriptEl?.dataset.branchId || new URLSearchParams(window.location.search).get('branchId');
+	scriptEl?.dataset.id ||
+	scriptEl?.dataset.branchId ||
+	new URLSearchParams(window.location.search).get('branchId');
 const endpoint =
 	scriptEl?.dataset.endpoint ||
 	scriptEl?.dataset.backendUrl ||
 	new URLSearchParams(window.location.search).get('endpoint') ||
-	'https://app.salora.app';
+	'https://app.salora.app/api';
 
 mount(WidgetWrapper, {
 	target: targetDiv,

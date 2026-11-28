@@ -1,6 +1,11 @@
 <script lang="ts">
+	import { getBranchesContext } from '$lib/context/branches-context';
 	import Button from '$lib/components/ui/button/button.svelte';
-	import { ArrowLeft, Edit, Info, LoaderCircle, User } from 'lucide-svelte';
+	import ArrowLeft from '@solar-icons/svelte/linear/arrow-left';
+	import Edit from '@solar-icons/svelte/linear/pen';
+	import Info from '@solar-icons/svelte/linear/info-circle';
+	import LoaderCircle from '@solar-icons/svelte/linear/loader';
+	import User from '@solar-icons/svelte/linear/user';
 	import { cn } from '$lib/utils';
 	import { DateTime } from 'luxon';
 	import * as Card from '$lib/components/ui/card/';
@@ -16,7 +21,8 @@
 	import type { Customer } from '$lib/types.js';
 
 	const { data, children } = $props();
-	let activeBranch = $state(data.branchesState.getActiveBranch());
+	const branchesState = getBranchesContext();
+	const activeBranch = $derived(branchesState.activeBranch);
 	const organizationId = $derived(activeBranch?.id || '');
 	const customerId = $derived(page.params.id);
 
@@ -95,10 +101,6 @@
 					averageBookingValue: '€0.00'
 				}
 	);
-	data.branchesState.onBranchChange((branch) => {
-		activeBranch = branch;
-	});
-
 	const tabs = ['overview', 'bookings', 'notes', 'notifications'];
 </script>
 

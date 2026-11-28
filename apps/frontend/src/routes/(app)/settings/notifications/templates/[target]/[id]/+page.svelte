@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getBranchesContext } from '$lib/context/branches-context';
 	import { renderEmail, AppointmentEmailSchema } from '@salora/emails';
 	import {
 		getAllowedTemplateVariablePaths,
@@ -13,16 +14,17 @@
 	import { EmailPreview } from '$lib/components/ui/email-preview';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import { Loader } from 'lucide-svelte';
+	import Loader from '@solar-icons/svelte/linear/loader';
 	import { toast } from 'svelte-sonner';
 	import { trpc, trpcQuery } from '$lib/trpc';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { page } from '$app/state';
 
 	let { data } = $props();
+	const branchesState = getBranchesContext();
 	const target = $derived(page.params.target);
 	const templateId = $derived(page.params.id);
-	const organizationId = $derived(data.branchesState.getActiveBranch()?.id);
+	const organizationId = $derived(branchesState.activeBranch?.id);
 
 	let loading = $state(false);
 	let subject = $state('');
@@ -178,8 +180,9 @@
 				loading = true;
 				try {
 					await trpc.v1.authenticated.communication.sendTestEmail.mutate({
-						subject,
-						body: renderedMailHtml,
+						organizationId,
+						templateType: templateId,
+						target: target === 'EMPLOYEE' ? 'EMPLOYEE' : 'CUSTOMER',
 						email: testEmail
 					});
 					toast.success('Test e-mail is succesvol verzonden');

@@ -3,25 +3,58 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document</title>
+    <title>Demo Studio - Booking</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #18181b;
+        color: #f4f4f5;
+        margin: 0;
+        padding: 40px 20px;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+      }
+      header {
+        margin-bottom: 32px;
+        border-bottom: 1px solid #27272a;
+        padding-bottom: 16px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 24px;
+      }
+      p {
+        margin: 0;
+        color: #a1a1aa;
+      }
+      footer {
+        margin-top: 40px;
+        padding-top: 16px;
+        border-top: 1px solid #27272a;
+        font-size: 14px;
+        color: #71717a;
+      }
+    </style>
   </head>
   <body>
-    <div class="widget">
-      <script
-        src="http://127.0.0.1:5500/apps/widgets/dist/widget.js"
-        data-id="VT1Ts2XlqJBM8tnM0oGRQpZSHiYNJiju"
-      ></script>
+    <div class="wrap">
+      <header>
+        <h1>Studio Example</h1>
+        <p>123 Main Street, Sample City • info@example.com • +31 6 12345678</p>
+      </header>
+
+      <main>
+        <div id="salora-widget-container"></div>
+        <script
+          src="https://cdn.salora.app/storage/widgetv2.js"
+          data-id="VT1Ts2XlqJBM8tnM0oGRQpZSHiYNJiju"
+        ></script>
+      </main>
+
+      <footer>&copy; 2026 Studio Example. All rights reserved.</footer>
     </div>
   </body>
-
-  <style>
-    body {
-      background-color: red;
-    }
-    .widget {
-      max-width: max-content;
-      margin: 0 auto;
-      margin-top: 50px;
-    }
-  </style>
 </html>

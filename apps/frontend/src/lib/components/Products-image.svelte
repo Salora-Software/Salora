@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Ellipsis from 'lucide-svelte/icons/ellipsis';
+	import Ellipsis from '@solar-icons/svelte/linear/menu-dots';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { trpc } from '$lib/trpc';
@@ -44,10 +44,7 @@
 			};
 		};
 	} = $props();
-	let activeBranch = $state(branchesState.getActiveBranch());
-	branchesState.onBranchChange(() => {
-		activeBranch = branchesState.getActiveBranch();
-	});
+	const activeBranch = $derived(branchesState.activeBranch);
 </script>
 
 <div class="flex justify-end">

@@ -1,7 +1,7 @@
 import { TRPCError } from '@trpc/server';
 import { DateTime, Interval } from 'luxon';
 import { schema, type DatabaseType } from '@salora/database';
-import { eq, and, gt, lt, or, isNull } from 'drizzle-orm';
+import { eq, and, gt, lt } from 'drizzle-orm';
 import { getIntervalsForDate } from '@salora/availability';
 import {
 	mapToBlockedPeriods,

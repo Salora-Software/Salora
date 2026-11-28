@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getBranchesContext } from '$lib/context/branches-context';
 	import InfoCard from '$lib/components/InfoCard.svelte';
 	import { buttonVariants } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card/index';
@@ -11,11 +12,16 @@
 	import * as Select from '$lib/components/ui/select';
 	import Separator from '$lib/components/ui/separator/separator.svelte';
 	import { language, t } from '$lib/translation.js';
+	import { bookingStatusIcons, bookingStatusColors, type BookingStatus } from '$lib/booking-status';
 	import { cn } from '$lib/utils';
 	import { DateFormatter, getLocalTimeZone, today, type DateValue } from '@internationalized/date';
 	// Import DateValue and DateRange from bits-ui instead to ensure type compatibility
 	import { trpc, trpcQuery } from '$lib/trpc.js';
-	import { CalendarDays, CalendarIcon, DollarSign, UserRoundPlus, UsersRound } from 'lucide-svelte';
+	import CalendarDays from '@solar-icons/svelte/linear/calendar';
+	import CalendarIcon from '@solar-icons/svelte/linear/calendar';
+	import DollarSign from '@solar-icons/svelte/linear/dollar';
+	import UserRoundPlus from '@solar-icons/svelte/linear/user-plus-rounded';
+	import UsersRound from '@solar-icons/svelte/linear/users-group-rounded';
 	import type { DateRange } from 'bits-ui';
 
 	// Set default date range to last 30 days
@@ -136,6 +142,7 @@
 		return `${df.format(selectedDates.start.toDate(getLocalTimeZone()))} - ${df.format(selectedDates.end.toDate(getLocalTimeZone()))}`;
 	};
 	let { data } = $props();
+	const branchesState = getBranchesContext();
 	let { session } = $derived(data);
 	const df = new DateFormatter('en-US', {
 		dateStyle: 'long'
@@ -151,7 +158,7 @@
 
 	const statusTypes = ['CONFIRMED', 'PENDING', 'CANCELLED', 'COMPLETED'];
 
-	let activeBranch = $state(data.branchesState.getActiveBranch());
+	const activeBranch = $derived(branchesState.activeBranch);
 	let dashboardStatsQuery = $derived(
 		trpcQuery.v2.authenticated.dashboard.getDashboardStats.createQuery(
 			{
@@ -171,7 +178,9 @@
 			title:
 				stats?.appointments?.current !== undefined ? String(stats.appointments.current) : '+00',
 			description: `${stats?.appointments?.change !== undefined ? (stats.appointments.change >= 0 ? '+' : '') + String(stats.appointments.change) : '+00'}% meer dan vorige maand`,
-			icon: CalendarDays
+			icon: CalendarDays,
+			trend:
+				stats?.appointments?.change !== undefined ? Number(stats.appointments.change) : undefined
 		},
 		{
 			name: 'Omzet',
@@ -180,20 +189,24 @@
 					? `€ ${Number(stats.revenue.current).toLocaleString('nl-NL')}`
 					: '€ 0.000',
 			description: `${stats?.revenue?.change !== undefined ? (stats?.revenue.change >= 0 ? '+' : '') + String(stats?.revenue.change) : '+00'}% meer dan vorige maand`,
-			icon: DollarSign
+			icon: DollarSign,
+			trend: stats?.revenue?.change !== undefined ? Number(stats.revenue.change) : undefined
 		},
 		{
 			name: 'Klanten',
 			title: stats?.customers?.current !== undefined ? String(stats?.customers.current) : '+00',
 			description: `${stats?.customers?.change !== undefined ? (stats?.customers.change >= 0 ? '+' : '') + String(stats?.customers.change) : '+00'}% meer dan vorige maand`,
-			icon: UsersRound
+			icon: UsersRound,
+			trend: stats?.customers?.change !== undefined ? Number(stats.customers.change) : undefined
 		},
 		{
 			name: 'Nieuwe Klanten',
 			title:
 				stats?.newCustomers?.current !== undefined ? String(stats?.newCustomers.current) : '+00',
 			description: `${stats?.newCustomers?.change !== undefined ? (stats?.newCustomers.change >= 0 ? '+' : '') + String(stats?.newCustomers.change) : '+00'}% meer dan vorige maand`,
-			icon: UserRoundPlus
+			icon: UserRoundPlus,
+			trend:
+				stats?.newCustomers?.change !== undefined ? Number(stats.newCustomers.change) : undefined
 		}
 	]);
 
@@ -242,7 +255,8 @@
 				organizationId: activeBranch?.id
 			},
 			{
-				refetchInterval: 8000,
+				refetchInterval: 30000,
+				refetchOnWindowFocus: true,
 				queryKey: ['getUpcomingAppointments', activeBranch?.id],
 				enabled: !!activeBranch
 				// Only refetch if the active branch is set
@@ -322,9 +336,6 @@
 		})
 	);
 
-	data.branchesState.onBranchChange(async (branch) => {
-		activeBranch = branch;
-	});
 	$effect(() => {
 		// Only update selectedDates from calendar if both start and end are defined
 		// and the calendar range is different from the current selection
@@ -616,20 +627,34 @@
 									}}
 								>
 									<Select.Trigger class="w-full min-w-25" disabled={item.isUpdating}>
-										<span class="text-foreground">
-											{item.isUpdating
-												? 'Bezig met bijwerken...'
-												: t.database.enums.bookingStatus[
-														item.status as keyof typeof t.database.enums.bookingStatus
-													]}
+										{@const StatusIcon = bookingStatusIcons[item.status as BookingStatus]}
+										<span class="text-foreground inline-flex items-center gap-1.5">
+											{#if item.isUpdating}
+												Bezig met bijwerken...
+											{:else}
+												<StatusIcon
+													size="14"
+													class={bookingStatusColors[item.status as BookingStatus]}
+												/>
+												{t.database.enums.bookingStatus[
+													item.status as keyof typeof t.database.enums.bookingStatus
+												]}
+											{/if}
 										</span>
 									</Select.Trigger>
 									<Select.Content>
 										{#each statusTypes as status}
+											{@const StatusIcon = bookingStatusIcons[status as BookingStatus]}
 											<Select.Item value={status}>
-												{t.database.enums.bookingStatus[
-													status as keyof typeof t.database.enums.bookingStatus
-												]}
+												<span class="inline-flex items-center gap-1.5">
+													<StatusIcon
+														size="14"
+														class={bookingStatusColors[status as BookingStatus]}
+													/>
+													{t.database.enums.bookingStatus[
+														status as keyof typeof t.database.enums.bookingStatus
+													]}
+												</span>
 											</Select.Item>
 										{/each}
 									</Select.Content>
@@ -645,7 +670,8 @@
 				<CalendarDays class="text-muted-foreground mb-4 h-12 w-12" />
 				<p class="text-foreground text-lg font-medium">Geen afspraken voor vandaag en morgen</p>
 				<p class="text-muted-foreground max-w-md text-center text-sm">
-					Er zijn momenteel geen afspraken gepland voor vandaag en morgen. Probeer het later opnieuw.
+					Er zijn momenteel geen afspraken gepland voor vandaag en morgen. Probeer het later
+					opnieuw.
 				</p>
 			</div>
 		{/if}

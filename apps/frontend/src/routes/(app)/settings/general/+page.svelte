@@ -1,32 +1,46 @@
 <script lang="ts">
+	import { getBranchesContext } from '$lib/context/branches-context';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Separator } from '$lib/components/ui/separator/index';
-	import { Loader } from 'lucide-svelte';
+	import Loader from '@solar-icons/svelte/linear/loader';
+	import Check from '@solar-icons/svelte/linear/check';
+	import Lock from '@solar-icons/svelte/linear/lock';
 	import { t } from '$lib/translation.js';
+	import { bookingStatusIcons, bookingStatusColors, type BookingStatus } from '$lib/booking-status';
 	import { toast } from 'svelte-sonner';
 	import timezones from '$lib/timezones.json';
 	import * as Select from '$lib/components/ui/select';
+	import * as Tooltip from '$lib/components/ui/tooltip/index';
 	import { NumberInput } from '$lib/components/ui/number-input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { cn } from '$lib/utils.js';
 	import { trpc, trpcQuery } from '$lib/trpc.js';
 	let { data } = $props();
+	const branchesState = getBranchesContext();
 
-	let activeBranch = $state(data.branchesState.getActiveBranch());
+	type RequiredBookingField = 'firstName' | 'lastName' | 'email' | 'phone' | 'notes';
+
+	const activeBranch = $derived(branchesState.activeBranch);
 	let generalSettings = $derived(
 		trpcQuery.v1.authenticated.settings.getGeneralSettings.createQuery({
 			organizationId: activeBranch?.id
 		})
 	);
 
+	type GeneralSettingsData = typeof generalSettings.data & {
+		requiredBookingFields?: RequiredBookingField[];
+	};
+
 	const DEFAULT_FORM = {
 		appointmentStatus: 'PENDING',
 		minimumBookingTime: '0',
 		bookingPeriod: 0,
 		timeZone: 'UTC',
-		autoShiftTimeSlot: false
+		autoShiftTimeSlot: false,
+		requiredBookingFields: ['firstName', 'lastName', 'email'] as RequiredBookingField[]
 	};
 
-	const toForm = (settings: typeof generalSettings.data) => {
+	const toForm = (settings: GeneralSettingsData | undefined) => {
 		if (!settings) return DEFAULT_FORM;
 		return {
 			appointmentStatus: settings.appointmentStatus ?? DEFAULT_FORM.appointmentStatus,
@@ -34,7 +48,8 @@
 				settings.minimumBookingTime?.toString() ?? DEFAULT_FORM.minimumBookingTime,
 			bookingPeriod: settings.bookingPeriod ?? DEFAULT_FORM.bookingPeriod,
 			timeZone: settings.timeZone ?? DEFAULT_FORM.timeZone,
-			autoShiftTimeSlot: settings.autoShiftTimeSlot ?? DEFAULT_FORM.autoShiftTimeSlot
+			autoShiftTimeSlot: settings.autoShiftTimeSlot ?? DEFAULT_FORM.autoShiftTimeSlot,
+			requiredBookingFields: settings.requiredBookingFields ?? DEFAULT_FORM.requiredBookingFields
 		};
 	};
 
@@ -44,7 +59,8 @@
 		minimumBookingTime: Number.parseFloat(currentForm.minimumBookingTime) || 0,
 		bookingPeriod: currentForm.bookingPeriod ?? DEFAULT_FORM.bookingPeriod,
 		appointmentStatus: currentForm.appointmentStatus || DEFAULT_FORM.appointmentStatus,
-		autoShiftTimeSlot: currentForm.autoShiftTimeSlot
+		autoShiftTimeSlot: currentForm.autoShiftTimeSlot,
+		requiredBookingFields: currentForm.requiredBookingFields
 	});
 
 	let form = $state(toForm(generalSettings.data));
@@ -55,7 +71,8 @@
 			base.minimumBookingTime !== form.minimumBookingTime ||
 			base.bookingPeriod !== form.bookingPeriod ||
 			base.timeZone !== form.timeZone ||
-			base.autoShiftTimeSlot !== form.autoShiftTimeSlot
+			base.autoShiftTimeSlot !== form.autoShiftTimeSlot ||
+			JSON.stringify(base.requiredBookingFields) !== JSON.stringify(form.requiredBookingFields)
 		);
 	});
 	let settingsMutation = trpcQuery.v1.authenticated.settings.updateGeneralSettings.createMutation({
@@ -94,9 +111,28 @@
 		{ label: '2 maanden', value: '1440' }
 	];
 
-	data.branchesState.onBranchChange(async () => {
-		activeBranch = data.branchesState.getActiveBranch();
-	});
+	const requiredFieldOptions = [
+		{ value: 'firstName', label: 'Voornaam' },
+		{ value: 'lastName', label: 'Achternaam' },
+		{ value: 'email', label: 'E-mailadres' },
+		{ value: 'phone', label: 'Telefoonnummer' },
+		{ value: 'notes', label: 'Opmerking' }
+	] as const;
+
+	function toggleRequiredField(field: RequiredBookingField) {
+		if (field === 'email') return;
+		form.requiredBookingFields = form.requiredBookingFields.includes(field)
+			? form.requiredBookingFields.filter((item) => item !== field)
+			: [...form.requiredBookingFields, field];
+	}
+
+	const chipClass = (active: boolean) =>
+		cn(
+			'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+			active
+				? 'border-primary bg-primary text-primary-foreground'
+				: 'border-input bg-background text-muted-foreground hover:bg-muted'
+		);
 </script>
 
 <h2 class="text-2xl font-semibold">{t.pages.general}</h2>
@@ -108,18 +144,25 @@
 <p class="mb-1 text-sm text-gray-500">De standaard status die een nieuwe afspraak krijgt.</p>
 <Select.Root type="single" bind:value={form.appointmentStatus}>
 	<Select.Trigger class="mb-8 w-45" disabled={generalSettings.isLoading}>
-		{#if form.appointmentStatus}
+		{@const StatusIcon = bookingStatusIcons[(form.appointmentStatus ?? 'PENDING') as BookingStatus]}
+		<span class="inline-flex items-center gap-1.5">
+			<StatusIcon
+				size="14"
+				class={bookingStatusColors[(form.appointmentStatus ?? 'PENDING') as BookingStatus]}
+			/>
 			{t.database.enums.bookingStatus[
-				form.appointmentStatus as keyof typeof t.database.enums.bookingStatus
+				(form.appointmentStatus ?? 'PENDING') as keyof typeof t.database.enums.bookingStatus
 			]}
-		{:else}
-			{t.database.enums.bookingStatus.PENDING}
-		{/if}
+		</span>
 	</Select.Trigger>
 	<Select.Content>
 		{#each Object.keys(t.database.enums.bookingStatus) as key}
+			{@const StatusIcon = bookingStatusIcons[key as BookingStatus]}
 			<Select.Item value={key}>
-				{t.database.enums.bookingStatus[key as keyof typeof t.database.enums.bookingStatus]}
+				<span class="inline-flex items-center gap-1.5">
+					<StatusIcon size="14" class={bookingStatusColors[key as BookingStatus]} />
+					{t.database.enums.bookingStatus[key as keyof typeof t.database.enums.bookingStatus]}
+				</span>
 			</Select.Item>
 		{/each}
 	</Select.Content>
@@ -183,6 +226,52 @@
 		{/each}
 	</Select.Content>
 </Select.Root>
+<h3 class="text-md font-semibold">Verplichte klantgegevens</h3>
+<p class="mb-3 text-sm text-gray-500">
+	Selecteer welke gegevens klanten moeten invullen in het boekingswidget. E-mailadres is altijd
+	verplicht.
+</p>
+<Tooltip.Provider delayDuration={150}>
+	<div class="mb-8 flex flex-wrap gap-2">
+		{#each requiredFieldOptions as option}
+			{#if option.value === 'email'}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<button
+								{...props}
+								type="button"
+								aria-disabled="true"
+								class={cn(chipClass(true), 'cursor-not-allowed opacity-70')}
+								onclick={(event) => event.preventDefault()}
+							>
+								<Check size="13" />
+								{option.label}
+								<Lock size="13" />
+							</button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content side="bottom">
+						E-mailadres is altijd verplicht en kan niet worden uitgezet.
+					</Tooltip.Content>
+				</Tooltip.Root>
+			{:else}
+				{@const active = form.requiredBookingFields.includes(option.value)}
+				<button
+					type="button"
+					class={chipClass(active)}
+					disabled={generalSettings.isLoading}
+					onclick={() => toggleRequiredField(option.value)}
+				>
+					{#if active}
+						<Check size="13" />
+					{/if}
+					{option.label}
+				</button>
+			{/if}
+		{/each}
+	</div>
+</Tooltip.Provider>
 <Button
 	class="h-9 w-25"
 	disabled={settingsMutation.isPending || !activeBranch?.id || !generalSettings.data || !isDirty()}

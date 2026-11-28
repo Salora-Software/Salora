@@ -1,45 +1,39 @@
 <script lang="ts">
+	import { getBranchesContext } from '$lib/context/branches-context';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { useSidebar } from '$lib/components/ui/sidebar/index.js';
-	import {
-		HandCoins,
-		House,
-		Calendar,
-		Settings,
-		ChevronsUpDown,
-		LogOut,
-		Landmark,
-		Scissors,
-		ShoppingCart,
-		UsersRound,
-		Plus,
-		Sparkles,
-		Check,
-		Loader,
-		BellDot,
-		PiggyBank,
-		Minus,
-		Undo2
-	} from 'lucide-svelte';
+	import House from '@solar-icons/svelte/bold-duotone/house';
+	import Calendar from '@solar-icons/svelte/bold-duotone/calendar';
+	import Settings from '@solar-icons/svelte/bold-duotone/settings';
+	import DuotoneSettings from '@solar-icons/svelte/bold-duotone/settings';
+	import ChevronsUpDown from '@solar-icons/svelte/linear/chevrons-up-down';
+	import LogOut from '@solar-icons/svelte/linear/logout';
+	import Landmark from '@solar-icons/svelte/bold-duotone/bank';
+	import LandmarkLinear from '@solar-icons/svelte/linear/bank';
+	import Scissors from '@solar-icons/svelte/bold-duotone/scissors';
+	import ShoppingCart from '@solar-icons/svelte/bold-duotone/cart-large-2';
+	import UsersRound from '@solar-icons/svelte/bold-duotone/users-group-rounded';
+	import PlusLinear from '@solar-icons/svelte/linear/add';
+	import Check from '@solar-icons/svelte/linear/check';
+	import BellDot from '@solar-icons/svelte/bold-duotone/bell';
+	import Undo2 from '@solar-icons/svelte/bold-duotone/undo-left';
+	import SettingsLinear from '@solar-icons/svelte/linear/settings';
+	import MinusLinear from '@solar-icons/svelte/linear/minus';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { goto, preloadData } from '$app/navigation';
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	import { organization, signOut } from '$lib/auth-client';
-	import { Label } from './ui/label/index';
-	import { Input } from './ui/input/index';
-	import { Button } from './ui/button/index';
-	import { trpc, type RouterOutput } from '$lib/trpc';
-	import { toast } from 'svelte-sonner';
+	import { trpc } from '$lib/trpc';
 	import { Skeleton } from './ui/skeleton/index';
 	import {
 		type BranchesType,
 		type SessionUserType,
 		BranchesState,
-		SessionUserState,
-		BranchWizardState
+		SessionUserState
 	} from '$lib/runes.svelte';
+	import { onboardingStepPath } from '$lib/onboarding';
 	import { t } from '$lib/translation';
 	import { page } from '$app/state';
 	import * as Collapsible from '$lib/components/ui/collapsible';
@@ -56,9 +50,14 @@
 			branches: BranchesType;
 			sessionState: SessionUserState;
 			branchesState: BranchesState;
-			branchWizardState: BranchWizardState;
 		};
 	} = $props();
+
+	const branchesState = getBranchesContext();
+	// Read through BranchesState so switching branches updates the UI reactively.
+	const branches = $derived(branchesState.value.branches);
+	const activeBranch = $derived(branches.find((branch) => branch.active));
+	const appVersion = __APP_VERSION__;
 
 	// Menu items.
 	const items = {
@@ -89,7 +88,7 @@
 				{
 					id: 'settings',
 					url: '/settings/general',
-					icon: Settings
+					icon: DuotoneSettings
 				}
 			]
 		},
@@ -138,35 +137,34 @@
 	};
 	const sidebar = useSidebar();
 	onMount(async () => {
-		trpc.v1.authenticated.organization.getBranches.query({}).then(async (branches) => {
-			if (branches.length <= 0) {
-				data.branchWizardState.open(true);
-				return;
-			}
-			let { data: org } = await organization.getFullOrganization();
-			if (org && org.onboardingStep) {
-				data.branchWizardState.open(data.branches.length > 2, org.onboardingStep, org.id);
-			}
-			if (!org && branches.length > 0) {
-				const branch = data.branchesState.setActiveBranch(0);
-				await organization.setActive({
-					organizationId: branches[0].id
-				});
+		const fetchedBranches = await trpc.v1.authenticated.organization.getBranches.query({});
+		if (fetchedBranches.length === 0) {
+			// First-run onboarding is enforced by the (app) layout guard.
+			return;
+		}
 
-				if (branch && branch.onboardingStep) {
-					data.branchWizardState.open(data.branches.length > 2, branch.onboardingStep, branch.id);
-				}
-			}
-			data.branchesState.setBranches(branches, org?.id || branches[0]?.id);
+		// Preserve the branch the user already has selected (e.g. from the
+		// cache_org_active cookie); only fall back to the session/first branch.
+		const currentActiveId = branchesState.activeBranchId;
+		const activeOrganizationId =
+			currentActiveId || data.session?.session.activeOrganizationId || fetchedBranches[0].id;
 
-			if (branches.length === 0) {
-				data.branchWizardState.open(true);
-			}
-		});
+		branchesState.setBranches(fetchedBranches as BranchesType, activeOrganizationId);
+
+		if (!data.session?.session.activeOrganizationId && !currentActiveId) {
+			await organization.setActive({ organizationId: activeOrganizationId });
+		}
+
+		// If the active organization has unfinished onboarding, take the user
+		// straight back to the step they were on.
+		const { data: fullOrganization } = await organization.getFullOrganization();
+		if (fullOrganization?.onboardingStep) {
+			goto(onboardingStepPath(fullOrganization.onboardingStep));
+		}
 	});
 </script>
 
-<Sidebar.Root collapsible="icon">
+<Sidebar.Root collapsible="icon" class="[--solar-color:var(--icon-primary)]">
 	<Sidebar.Header class="border-border flex h-16 items-center justify-center border-b">
 		<Sidebar.Menu>
 			{#if page.url.pathname.split('/')[1] === 'settings'}
@@ -199,12 +197,11 @@
 											: (typeof props.class === 'string' ? props.class.replace('!p-2', '') : '') +
 												' !p-0') + ' !h-12 cursor-pointer '}
 									>
-										{#if data.branches.find((branch) => branch.active)}
+										{#if activeBranch}
 											<div class="bg-muted flex h-8 min-w-8 items-center justify-center rounded-md">
-												{#if data.branches.find((branch) => branch.active)?.logo}
+												{#if activeBranch.logo}
 													<img
-														src={env.PUBLIC_CDN_URL +
-															data.branches.find((branch) => branch.active)?.logo}
+														src={env.PUBLIC_CDN_URL + activeBranch.logo}
 														alt="@shadcn"
 														class="h-full w-full rounded-md"
 													/>
@@ -214,10 +211,10 @@
 											</div>
 											<div class="flex max-w-36.25 flex-col gap-1">
 												<h3 class="text-foreground truncate text-sm font-semibold">
-													{data.branches.find((branch) => branch.active)?.name}
+													{activeBranch.name}
 												</h3>
 												<h4 class="text-muted-foreground truncate text-xs">
-													{data.branches.find((branch) => branch.active)?.location}
+													{activeBranch.location}
 												</h4>
 											</div>
 											<Sidebar.MenuBadge>
@@ -246,7 +243,7 @@
 							<Tooltip.Provider delayDuration={0}>
 								<Tooltip.Root>
 									<Tooltip.Trigger class="text-muted-foreground flex items-center font-normal">
-										{data.branches.length}/1
+										{branches.length}/1
 									</Tooltip.Trigger>
 									<Tooltip.Content class="w-31.25">
 										<p class=" text-xs">Maximum aantal vestigingen</p>
@@ -254,19 +251,15 @@
 								</Tooltip.Root>
 							</Tooltip.Provider>
 						</DropdownMenu.Label>
-						{#if data.branches}
-							{#each data.branches as branch, index (branch.name)}
+						{#if branches}
+							{#each branches as branch (branch.name)}
 								<DropdownMenu.Item
 									onSelect={async () => {
-										data.branchesState.setActiveBranch(index);
+										await branchesState.switchTo(branch.id);
+
 										if (branch.onboardingStep) {
-											data.branchWizardState.open(false, branch.onboardingStep, branch.id);
+											goto(onboardingStepPath(branch.onboardingStep));
 										}
-										await organization.setActive({
-											organizationId: branch.id
-										});
-										const encodedOrgId = btoa(JSON.stringify(branch));
-										document.cookie = `cache_org_active=${encodedOrgId}; path=/;`;
 									}}
 									class="gap-2 p-2"
 								>
@@ -279,10 +272,17 @@
 													class="h-full w-full rounded-md"
 												/>
 											{:else}
-												<Landmark size="20" />
+												<LandmarkLinear size="20" />
 											{/if}
 										</div>
-										{branch.name}
+										<div class="flex min-w-0 flex-col">
+											<span class="truncate">{branch.name}</span>
+											{#if branch.onboardingStep}
+												<span class="text-muted-foreground text-[10px]"
+													>Onboarding niet afgerond</span
+												>
+											{/if}
+										</div>
 										{#if branch.active}
 											<Check class="text-primary-500" />
 										{/if}
@@ -294,11 +294,11 @@
 						<DropdownMenu.Item
 							class="gap-2 p-2"
 							onclick={() => {
-								data.branchWizardState.open(false);
+								goto('/onboarding/company?new=1');
 							}}
 						>
 							<div class=" flex size-6 items-center justify-center rounded-md border">
-								<Plus class="size-4" />
+								<PlusLinear class="size-4" />
 							</div>
 							<div class="text-muted-foreground font-medium">Maak een vestiging</div>
 						</DropdownMenu.Item>
@@ -312,7 +312,7 @@
 							class="gap-2 p-2"
 						>
 							<div class=" flex size-6 items-center justify-center">
-								<Settings class="size-4" />
+								<SettingsLinear class="size-4" />
 							</div>
 							<div class="text-muted-foreground font-medium">Vestiging instellingen</div>
 						</DropdownMenu.Item>
@@ -325,7 +325,7 @@
 		<Sidebar.Group class="h-full">
 			<Sidebar.GroupContent class="h-full">
 				<div class="grid h-full grid-rows-[1fr_auto]">
-					{#each Object.entries(items[page.url.pathname.split('/')[1] as keyof typeof items] || items.default) as [key, value]}
+					{#each Object.entries(items[page.url.pathname.split('/')[1] as keyof typeof items] || items.default) as [key, value], i}
 						{#if Array.isArray(value)}
 							<Sidebar.Menu>
 								<!-- {#each (items[page.url.pathname.split('/')[1] as keyof typeof items] || items.default)[key] as item} -->
@@ -396,7 +396,7 @@
 																		class={cn(props?.class || '', 'flex justify-between')}
 																	>
 																		<span>{t.pages[key as keyof typeof t.pages] || key}</span>
-																		<Minus size="16" />
+																		<MinusLinear size="16" />
 																	</Sidebar.MenuButton>
 																</Tooltip.Trigger>
 																<Tooltip.Content side="right">
@@ -494,7 +494,6 @@
 						</Sidebar.MenuButton>
 					</Sidebar.MenuItem>
 				</DropdownMenu.Trigger>
-
 				<DropdownMenu.Content
 					class="w-[--bits-dropdown-menu-anchor-width] min-w-[239.2px] rounded-lg"
 					side={sidebar.isMobile ? 'bottom' : 'right'}
@@ -521,7 +520,7 @@
 								goto('/settings/profile');
 							}}
 						>
-							<Settings />
+							<SettingsLinear />
 							Account instellingen
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>
@@ -532,17 +531,25 @@
 							await signOut({
 								fetchOptions: {
 									onSuccess: () => {
-										goto('/login');
+										goto('/login', { invalidateAll: true });
 									}
 								}
 							});
 						}}
 					>
 						<LogOut />
-						Log out
+						Afmelden
 					</DropdownMenu.Item>
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		</Sidebar.Menu>
+		<p
+			class="text-muted-foreground mb-1 truncate text-center text-xs whitespace-nowrap"
+			title={`Versie - V${appVersion}`}
+		>
+			{sidebar.state === 'collapsed' && !sidebar.isMobile
+				? `V${appVersion}`
+				: `Versie - V${appVersion}`}
+		</p>
 	</Sidebar.Footer>
 </Sidebar.Root>

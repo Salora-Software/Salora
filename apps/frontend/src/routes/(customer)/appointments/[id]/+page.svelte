@@ -7,7 +7,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Separator } from '$lib/components/ui/separator/index';
-	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
+	import ChevronLeft from '@solar-icons/svelte/linear/alt-arrow-left';
 	import { language, t, translations } from '$lib/translation';
 	import { DateTime } from 'luxon';
 	import * as Drawer from '$lib/components/ui/drawer/index.js';
@@ -15,7 +15,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { env } from '$env/dynamic/public';
 	import { onMount } from 'svelte';
-	import { trpc } from '$lib/trpc.js';
+	import { orpc } from '$lib/orpc.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { magicLink, signIn } from '$lib/auth-client.js';
@@ -84,7 +84,6 @@
 			resendStatus = 'error';
 			return;
 		}
-		// Replace with actual trpc or API call
 		const { data, error } = await signIn.magicLink({
 			email: resendEmail,
 			callbackURL: `/appointments/${branch.id}`
@@ -97,7 +96,7 @@
 			if (error || !branch?.id) {
 				return;
 			}
-			const response = (await trpc.appointment.getAppointments.query({
+			const response = (await orpc.v1.appointment.getAppointments({
 				branchId: branch.id
 			})) as any[];
 			const now = DateTime.now();
@@ -236,7 +235,7 @@
 									cancelDialog.loading = true;
 									cancelDialog.error = '';
 									try {
-										await trpc.appointment.cancelAppointment.mutate({
+										await orpc.v1.appointment.cancelAppointment({
 											branchId: branch.id,
 											appointmentId: cancelDialog.appt.id
 										});
@@ -322,7 +321,7 @@
 										cancelDialog.loading = true;
 										cancelDialog.error = '';
 										try {
-											await trpc.appointment.cancelAppointment.mutate({
+											await orpc.v1.appointment.cancelAppointment({
 												branchId: branch.id,
 												appointmentId: cancelDialog.appt.id
 											});

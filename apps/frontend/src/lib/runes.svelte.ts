@@ -1,5 +1,6 @@
 import { organization } from './auth-client';
 import { trpc, type RouterOutput } from './trpc';
+import { orpc } from './orpc';
 
 export type SessionUserType = {
 	user: {
@@ -44,6 +45,22 @@ export class BranchesState {
 	}
 	_lastUpdatedBranches: Date = new Date();
 	_lastUpdatedOpeningTimes: Date = new Date();
+
+	/** Reactive list of branches (reads the $state proxy). */
+	get branches(): BranchesType {
+		return this.value.branches;
+	}
+
+	/** Reactive active branch. */
+	get activeBranch(): BranchType {
+		return this.value.branches.find((branch) => branch.active);
+	}
+
+	/** Reactive active branch id. */
+	get activeBranchId(): string | undefined {
+		return this.activeBranch?.id;
+	}
+
 	getActiveBranch(): BranchType {
 		return this.value.branches.find((branch) => branch.active);
 	}
@@ -62,6 +79,28 @@ export class BranchesState {
 		const index = branches.findIndex((b) => b.id === id);
 		this.setActiveBranch(index);
 		return this.getActiveBranch();
+	}
+
+	/**
+	 * Single entry point for switching branches.
+	 *
+	 * Updates the reactive local state immediately, then persists the active
+	 * organization server-side. Everything that reads `branchesState.activeBranch`
+	 * (or `activeBranchId`) updates automatically.
+	 */
+	async switchTo(branchId: string) {
+		const index = this.value.branches.findIndex((branch) => branch.id === branchId);
+		if (index === -1) return this.getActiveBranch();
+
+		const branch = this.setActiveBranch(index);
+		await organization.setActive({ organizationId: branchId });
+
+		if (typeof document !== 'undefined') {
+			// Store only the id (branch objects can exceed the cookie size limit).
+			document.cookie = `cache_org_active=${encodeURIComponent(branchId)}; path=/;`;
+		}
+
+		return branch;
 	}
 	updateActiveBranch(branch: BranchType) {
 		this.onChangeCallbacks.forEach((cb) => cb(branch));
@@ -104,7 +143,7 @@ export class BranchesState {
 		}
 
 		const activeBranch = this.getActiveBranch();
-		const openingTimes = await trpc.v1.authenticated.schedule.getOpeningTimes.query({
+		const openingTimes = await orpc.v1.schedule.getOpeningTimes({
 			organizationId: activeBranch?.id || '',
 			timezone: activeBranch?.timeZone || ''
 		});
@@ -134,32 +173,5 @@ export class BranchesState {
 		}
 		this._lastUpdatedBranches = new Date();
 		this.onChangeCallbacks.forEach((cb) => cb(this.getActiveBranch()));
-	}
-}
-
-type BranchWizardType = {
-	open: boolean;
-	notClosable: boolean;
-	step: number;
-	[key: string]: any;
-};
-export class BranchWizardState {
-	value: BranchWizardType = $state(<BranchWizardType>{
-		open: false,
-		notClosable: false,
-		step: 0,
-		id: ''
-	});
-	constructor(initialValue: BranchWizardType = { open: false, step: 0 } as BranchWizardType) {
-		this.value = initialValue;
-	}
-	open(notClosable: boolean = false, step: number = 0, id?: string) {
-		this.value.open = true;
-		this.value.notClosable = notClosable;
-		this.value.step = step;
-		this.value.id = id;
-	}
-	close() {
-		this.value.open = false;
 	}
 }

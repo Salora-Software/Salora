@@ -5,14 +5,14 @@
 	import { Separator } from '$lib/components/ui/separator/index';
 	import { toast } from 'svelte-sonner';
 	import { trpc } from '$lib/trpc';
-	import { Image, LoaderCircle } from 'lucide-svelte';
+	import Image from '@solar-icons/svelte/linear/gallery';
+	import LoaderCircle from '@solar-icons/svelte/linear/loader';
 	import SettingsCard from '$lib/components/SettingsCard.svelte';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { PasswordInput } from '$lib/components/ui/password-input/index.js';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import { env } from '$env/dynamic/public';
 	import { compressImage } from '$lib/utils';
-	import { PUBLIC_CDN_URL } from '$env/static/public';
 	let { data } = $props();
 	let loading = $state({
 		name: false,
@@ -102,7 +102,7 @@
 						{/if}
 					</span>
 				</div>
-				<Avatar.Image src={PUBLIC_CDN_URL + data.session.user.image} alt="@shadcn" />
+				<Avatar.Image src={env.PUBLIC_CDN_URL + data.session.user.image} alt="@shadcn" />
 				<Avatar.Fallback>
 					<img src="/images/placeholder-small.svg" alt="" />
 				</Avatar.Fallback>

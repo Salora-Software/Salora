@@ -1,24 +1,31 @@
 import { generateRandomString } from "better-auth/crypto";
 import type { Auth } from "./types";
 
-export async function generateDirectMagicLink(auth: Auth, ctx: { email: string, name?: string, callback?: string },) {
-	const { email, name } = ctx;
-	const token = generateRandomString(32, "a-z", "A-Z");
-	const context = await auth.$context;
+/** How long the "view appointment" magic link in emails stays valid. */
+const MAGIC_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 
-	await context.internalAdapter.createVerificationValue({
-		identifier: token,
-		value: JSON.stringify({ email, name }),
-		expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-	});
+export async function generateDirectMagicLink(
+  auth: Auth,
+  ctx: { email: string; name?: string; callback?: string },
+) {
+  const { email, name } = ctx;
+  const token = generateRandomString(32, "a-z", "A-Z");
+  const context = await auth.$context;
 
-	const baseUrl = auth.options.baseURL;
-	// @ts-expect-error basePath is optioneel in de types, maar we hebben een default waarde in de factory
-	const basePath = auth.options.basePath || "/api/auth";
+  // Must match better-auth's magic-link verification format (>= 1.7): the
+  // identifier is prefixed and the value is a JSON record with a `type` field.
+  await context.internalAdapter.createVerificationValue({
+    identifier: `magic-link:${token}`,
+    value: JSON.stringify({ type: "magic-link", email, name: name ?? "" }),
+    expiresAt: new Date(Date.now() + MAGIC_LINK_TTL_MS),
+  });
 
-	const magicLinkUrl = new URL(`${baseUrl}${basePath}/magic-link/verify`);
-	magicLinkUrl.searchParams.set("token", token);
-	magicLinkUrl.searchParams.set("callbackURL", ctx.callback || "/app");
+  const baseUrl = auth.options.baseURL;
+  const basePath = auth.options.basePath || "/api/auth";
 
-	return magicLinkUrl.toString();
+  const magicLinkUrl = new URL(`${baseUrl}${basePath}/magic-link/verify`);
+  magicLinkUrl.searchParams.set("token", token);
+  magicLinkUrl.searchParams.set("callbackURL", ctx.callback || "/app");
+
+  return magicLinkUrl.toString();
 }

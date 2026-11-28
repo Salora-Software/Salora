@@ -88,7 +88,7 @@
 	>
 		{startDate ? startDate.setZone(timezone).toLocaleString(DateTime.DATE_MED) : ''}
 	</Popover.Trigger>
-	<Popover.Content bind:ref={contentRef} class="w-auto p-0">
+	<Popover.Content bind:ref={contentRef} class="w-auto p-0" side="right" align="start">
 		<Calendar locale={language} type="single" bind:value />
 	</Popover.Content>
 </Popover.Root>

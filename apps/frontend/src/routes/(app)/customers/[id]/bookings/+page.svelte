@@ -1,5 +1,6 @@
 <script lang="ts">
-	import ChevronDown from 'lucide-svelte/icons/chevron-down';
+	import { getBranchesContext } from '$lib/context/branches-context';
+	import ChevronDown from '@solar-icons/svelte/linear/alt-arrow-down';
 	import {
 		type ColumnDef,
 		type ColumnFiltersState,
@@ -23,7 +24,10 @@
 		renderSnippet,
 		renderComponent
 	} from '$lib/components/ui/data-table/index.js';
-	import { SlidersHorizontal, Calendar, User, Package2 } from 'lucide-svelte';
+	import SlidersHorizontal from '@solar-icons/svelte/linear/tuning-2';
+	import Calendar from '@solar-icons/svelte/linear/calendar';
+	import User from '@solar-icons/svelte/linear/user';
+	import Package2 from '@solar-icons/svelte/linear/box-minimalistic';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { trpc, trpcQuery } from '$lib/trpc';
@@ -35,12 +39,9 @@
 
 	let { data } = $props();
 
-	let activeBranch = $state(data.branchesState.getActiveBranch());
+	const branchesState = getBranchesContext();
+	const activeBranch = $derived(branchesState.activeBranch);
 	const customerId = $derived(page.params.id);
-
-	data.branchesState.onBranchChange((branch) => {
-		activeBranch = branch;
-	});
 
 	let pageSize: number = $state(10);
 	let pageSizeStr: string = $state('10');
@@ -59,13 +60,20 @@
 		trpcQuery.v1.authenticated.customers.getCustomerBookings.createQuery(
 			{
 				customerId: customerId ?? '',
-				organizationId: activeBranch?.id || data.session.session.activeOrganizationId,
+				organizationId: activeBranch?.id || '',
 				skip: currentPage * pageSize || 0,
 				take: pageSize || 10,
 				search: searchQuery.trim() || undefined
 			},
 			{
-				queryKey: ['customerBookings', customerId, currentPage, pageSize, searchQuery],
+				queryKey: [
+					'customerBookings',
+					customerId,
+					activeBranch?.id,
+					currentPage,
+					pageSize,
+					searchQuery
+				],
 				placeholderData: () => {
 					return keepPreviousData(prevData);
 				},

@@ -205,7 +205,7 @@
 		<div class="relative w-full">
 			<!-- Sticky employee headers -->
 			<div
-				class="sticky top-0 z-20 flex w-full"
+				class="bg-background sticky top-0 z-20 flex w-full"
 				style={`min-width: calc(3.5rem + ${resources.length * 150}px);`}
 			>
 				<div

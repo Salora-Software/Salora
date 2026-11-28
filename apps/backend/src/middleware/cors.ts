@@ -29,12 +29,13 @@ export function createCorsMiddleware(env: Env): MiddlewareHandler {
     o.trim().replace(/\/$/, ""),
   ).filter(Boolean);
 
-  // Public widget API: any origin, no credentials.
+  // Public widget API: any origin (echoed, required for credentialed
+  // requests), because `*` is not allowed together with credentials.
   const publicCors = cors({
-    origin: "*",
+    origin: (origin) => origin || null,
     allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Accept", "x-orpc-source"],
-    credentials: false,
+    credentials: true,
     maxAge: 86400,
   });
 

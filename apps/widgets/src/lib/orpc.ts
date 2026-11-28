@@ -51,8 +51,7 @@ export const createOrpcClient = (backendUrl?: string): ORPCClient =>
 				try {
 					const response = await fetch(input, {
 						...init,
-						// Public widget endpoints use wildcard CORS, so no cookies.
-						credentials: 'omit'
+						credentials: 'include'
 					});
 					if (!response.ok) {
 						const clone = response.clone();

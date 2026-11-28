@@ -1,5 +1,3 @@
-import { WorkerMailer } from "worker-mailer";
-
 export interface MailCredential {
   provider_name: string;
   priority: number;
@@ -66,6 +64,11 @@ export async function sendEmailWithFailover(
   if (sortedCredentials.length === 0) {
     throw new Error("No valid SMTP credentials configured");
   }
+
+  // `worker-mailer` imports `cloudflare:sockets` at the top level. Importing it
+  // lazily keeps that Workers-only module out of the build-time module graph
+  // (SvelteKit imports the server bundle in Node during `vite build`).
+  const { WorkerMailer } = await import("worker-mailer");
 
   let lastError: unknown;
   for (const provider of sortedCredentials) {

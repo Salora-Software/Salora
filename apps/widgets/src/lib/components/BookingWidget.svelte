@@ -396,6 +396,7 @@
 									onValueChange={async (value) => {
 										if (!value) return;
 										bookingState.date.loading = true;
+
 										const luxonDate = DateTime.fromJSDate(
 											value.toDate(branch?.timeZone || 'utc')
 										).setZone(branch?.timeZone || 'utc', { keepLocalTime: true });

@@ -515,6 +515,7 @@
 						dayStart={day.start}
 						{isToday}
 						{selection}
+						locked={createPopoverOpen}
 						onSelectionChange={handleSelectionChange}
 						onEventChange={handleEventChange}
 						onEventDelete={handleEventDelete}
@@ -536,6 +537,7 @@
 						unavailable={weekUnavailable}
 						onSelectDay={openDay}
 						{selection}
+						locked={createPopoverOpen}
 						onSelectionChange={handleSelectionChange}
 						onEventChange={handleEventChange}
 						onEventDelete={handleEventDelete}

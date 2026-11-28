@@ -35,6 +35,7 @@
 		hourHeight = 96,
 		selection = null,
 		unavailable,
+		locked = false,
 		class: className,
 		onEventChange,
 		onEventDelete,
@@ -52,6 +53,7 @@
 		hourHeight?: number;
 		selection?: CalendarSelection | null;
 		unavailable?: Map<string, { start: Date; end: Date }[]>;
+		locked?: boolean;
 		class?: string;
 		onEventChange: EventChangeHandler;
 		onEventDelete: EventDeleteHandler;
@@ -265,11 +267,12 @@
 						{/each}
 
 						<div
-							class="absolute inset-0 z-[1] cursor-crosshair touch-none"
+							class="absolute inset-0 z-[1] cursor-default touch-none"
 							use:dragSelect={{
 								hourHeight,
 								dayStart: day.dayStart,
 								snapMinutes: 15,
+								disabled: locked,
 								onPreview: (range) => {
 									onSelectionChange?.(
 										range

@@ -4,6 +4,7 @@ export type DragSelectConfig = {
 	hourHeight: number;
 	dayStart: Date;
 	snapMinutes?: number;
+	disabled?: boolean;
 	onPreview: (range: { startMin: number; endMin: number } | null) => void;
 	onCreate: (start: Date, end: Date, anchor: SelectionAnchor) => void;
 };
@@ -59,6 +60,7 @@ export function dragSelect(node: HTMLElement, config: DragSelectConfig) {
 	}
 
 	function onPointerDown(event: PointerEvent) {
+		if (cfg.disabled) return;
 		if (event.button !== 0) return;
 		active = true;
 		anchorMin = minuteAt(event.clientY);

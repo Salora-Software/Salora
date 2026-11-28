@@ -40,6 +40,7 @@
 		isToday = false,
 		hourHeight = 96,
 		selection = null,
+		locked = false,
 		class: className,
 		onEventChange,
 		onEventDelete,
@@ -58,6 +59,7 @@
 		isToday?: boolean;
 		hourHeight?: number;
 		selection?: CalendarSelection | null;
+		locked?: boolean;
 		class?: string;
 		onEventChange: EventChangeHandler;
 		onEventDelete: EventDeleteHandler;
@@ -300,11 +302,12 @@
 						style={`background-image: repeating-linear-gradient(to bottom, var(--calendar-grid-line) 0 1px, transparent 1px ${hourHeight}px), repeating-linear-gradient(to bottom, var(--calendar-grid-line-sub) 0 1px, transparent 1px ${snapPx}px);`}
 					>
 						<div
-							class="absolute inset-0 z-[1] cursor-crosshair touch-none"
+							class="absolute inset-0 z-[1] cursor-default touch-none"
 							use:dragSelect={{
 								hourHeight,
 								dayStart,
 								snapMinutes: 15,
+								disabled: locked,
 								onPreview: (range) => {
 									onSelectionChange?.(
 										range

@@ -186,7 +186,7 @@
 </script>
 
 <Popover.Root bind:open>
-	<Popover.Trigger class="h-full w-full">
+	<Popover.Trigger class="h-full w-full cursor-default">
 		{@render children()}
 	</Popover.Trigger>
 	<Popover.Content

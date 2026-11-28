@@ -180,6 +180,7 @@
 				loading = true;
 				try {
 					await trpc.v1.authenticated.communication.sendTestEmail.mutate({
+						organizationId,
 						templateType: templateId,
 						target: target === 'EMPLOYEE' ? 'EMPLOYEE' : 'CUSTOMER',
 						email: testEmail

@@ -209,6 +209,7 @@ export const router = createRouter({
 	sendTestEmail: privateProcedure
 		.input(
 			z.object({
+				organizationId: z.string().optional(),
 				templateType: z.string(),
 				target: z.enum(['CUSTOMER', 'EMPLOYEE']).optional(),
 				email: z.string().email()
@@ -216,9 +217,16 @@ export const router = createRouter({
 		)
 		.output(z.any())
 		.mutation(async ({ ctx: { db, session, env, auth, logger }, input }) => {
-			const organizationId = session.session.activeOrganizationId;
+			const organizationId = input.organizationId ?? session.session.activeOrganizationId;
+			if (!organizationId) {
+				throw new TRPCError({
+					code: 'BAD_REQUEST',
+					message: 'organization_required'
+				});
+			}
+
 			const organization = await db.query.organization.findFirst({
-				where: eq(schema.organization.id, organizationId!)
+				where: eq(schema.organization.id, organizationId)
 			});
 			if (!organization) {
 				throw new TRPCError({
@@ -232,7 +240,7 @@ export const router = createRouter({
 					{ db, env, auth, logger },
 					{
 						templateType: input.templateType,
-						organizationId: organizationId!,
+						organizationId,
 						recipientEmail: input.email,
 						targetAudience: input.target
 					}

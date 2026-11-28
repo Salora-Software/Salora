@@ -5,7 +5,6 @@ import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 
 import type { createDb } from "@salora/database";
-import type { EmailQueueMessage } from "@salora/mailer";
 
 import { registerEvents } from "@/events";
 import type { Env } from "@/lib/env";
@@ -39,7 +38,7 @@ export interface AppBindings {
     orpcHandler: RPCHandler<any>;
     trpcHandler: any;
     openapiHandler: OpenAPIHandler<any>;
-    emailQueue?: Queue<EmailQueueMessage>;
+    waitUntil: (promise: Promise<unknown>) => void;
   };
 }
 

@@ -8,16 +8,10 @@ declare namespace Cloudflare {
 	interface Env {
 		DB?: D1Database;
 		DB_DEV?: D1Database;
-		EMAIL_QUEUE: Queue;
 		ASSETS: Fetcher;
 		DEPLOY_TARGET: 'worker';
 		SKIP_DEPENDENCY_INSTALL: 'true';
 		PUBLIC_CDN_URL: 'https://cdn.salora.app';
-		MAIL_FALLBACK_SERVER: 'example.smtp.com';
-		MAIL_FALLBACK_PORT: '587';
-		MAIL_FALLBACK_USERNAME: 'usernam';
-		MAIL_FALLBACK_PASSWORD: 'password';
-		MAIL_EMAIL_SENDER: 'noreply@example.com';
 		TRUSTED_IPS: '';
 		PUBLIC_FRONTEND_URL: 'http://localhost:5173';
 	}

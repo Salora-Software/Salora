@@ -38,6 +38,9 @@ export const createContext = (
     cacheSeconds,
     db: c.get("drizzle"),
     auth: c.get("auth"),
+    env: c.get("env"),
+    logger: c.get("logger"),
+    waitUntil: (promise: Promise<unknown>) => c.executionCtx.waitUntil(promise),
     getSession: () => getRequestSession(c),
   };
 };

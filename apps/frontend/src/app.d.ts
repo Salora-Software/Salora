@@ -2,7 +2,6 @@
 declare const __APP_VERSION__: string;
 import type { Auth } from '@salora/auth';
 import type { DatabaseType } from '@salora/database';
-import type { EmailQueueMessage } from '@salora/mailer';
 
 declare global {
 	namespace App {
@@ -14,7 +13,6 @@ declare global {
 			ip?: string;
 			db: DatabaseType;
 			auth: Auth;
-			emailQueue?: Queue<EmailQueueMessage>;
 		}
 		// interface PageState {}
 		interface Platform {

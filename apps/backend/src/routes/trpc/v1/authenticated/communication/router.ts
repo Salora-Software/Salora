@@ -1,18 +1,15 @@
 import { z } from 'zod';
-import { router as createRouter, privateProcedure, publicProcedure } from '@/middleware/trpc';
+import { router as createRouter, privateProcedure } from '@/middleware/trpc';
 import { TRPCError } from '@trpc/server';
 import { schema } from '@salora/database';
 import { eq, and } from 'drizzle-orm';
 import {
-	renderEmail,
 	getAllowedTemplateVariablePaths,
 	validateTemplateRecordVariables,
 	validateTemplateVariables
 } from '@salora/emails';
-import type { MailCredential } from '@salora/mailer';
+import { sendTestEmail } from '@/lib/email';
 
-
-const DEFAULT_SENDER = 'noreply@salora.app';
 
 const getDefaultSubject = (templateType: string): string => {
 	switch (templateType) {
@@ -66,21 +63,6 @@ const getDefaultTemplateBody = (templateType: string): string => {
 	});
 };
 
-const getValueByPath = (data: Record<string, unknown>, path: string): unknown => {
-	return path.split('.').reduce<unknown>((acc, part) => {
-		if (typeof acc !== 'object' || acc === null) return undefined;
-		return (acc as Record<string, unknown>)[part];
-	}, data);
-};
-
-const replaceTemplateVariables = (template: string, data: Record<string, unknown>): string => {
-	return template.replace(/{{\s*([^}]+)\s*}}/g, (_, path: string) => {
-		const value = getValueByPath(data, path.trim());
-		if (value === null || value === undefined) return '';
-		return String(value);
-	});
-};
-
 const parseTemplateBody = (body?: string | null): Record<string, unknown> => {
 	if (!body) return {};
 
@@ -94,30 +76,6 @@ const parseTemplateBody = (body?: string | null): Record<string, unknown> => {
 	}
 
 	return {};
-};
-
-const interpolateRecord = (value: unknown, data: Record<string, unknown>): unknown => {
-	if (typeof value === 'string') {
-		return replaceTemplateVariables(value, data);
-	}
-
-	if (Array.isArray(value)) {
-		return value.map((item) => interpolateRecord(item, data));
-	}
-
-	if (typeof value === 'object' && value !== null) {
-		const out: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(value)) {
-			out[k] = interpolateRecord(v, data);
-		}
-		return out;
-	}
-
-	return value;
-};
-
-const toStringValue = (value: unknown, fallback = ''): string => {
-	return typeof value === 'string' && value.trim().length > 0 ? value : fallback;
 };
 
 const getTemplateVariableWarnings = (
@@ -134,28 +92,6 @@ const getTemplateVariableWarnings = (
 	return unknown.map(
 		(path) =>
 			`Onbekende variabele: {{ ${path} }}. Gebruik dot-path variabelen zoals {{ customer.name }}.`
-	);
-};
-
-const buildCredentials = (communication: any): MailCredential[] => {
-	const settings = communication?.settings ?? {};
-
-	const orgCredential: MailCredential | null =
-		settings.smtpServer && settings.smtpUsername && settings.smtpPassword
-			? {
-				provider_name: 'Organization SMTP',
-				priority: 10,
-				from: settings.smtpEmail,
-				smtp_host: settings.smtpServer,
-				smtp_port: Number(settings.smtpPort ?? 587),
-				username: settings.smtpUsername,
-				password: settings.smtpPassword
-			}
-			: null;
-
-
-	return [orgCredential].filter(
-		(cred): cred is MailCredential => cred !== null
 	);
 };
 
@@ -274,11 +210,12 @@ export const router = createRouter({
 		.input(
 			z.object({
 				templateType: z.string(),
+				target: z.enum(['CUSTOMER', 'EMPLOYEE']).optional(),
 				email: z.string().email()
 			})
 		)
 		.output(z.any())
-		.mutation(async ({ ctx: { db, session }, input }) => {
+		.mutation(async ({ ctx: { db, session, env, auth, logger }, input }) => {
 			const organizationId = session.session.activeOrganizationId;
 			const organization = await db.query.organization.findFirst({
 				where: eq(schema.organization.id, organizationId!)
@@ -290,74 +227,25 @@ export const router = createRouter({
 				});
 			}
 
-			const communication = await db.query.communicationSetting.findFirst({
-				where: and(
-					eq(schema.communicationSetting.organizationId, organizationId!),
-					eq(schema.communicationSetting.type, 'EMAIL')
-				)
-			});
-
-			const credentials = buildCredentials(communication);
-			if (credentials.length === 0) {
+			try {
+				await sendTestEmail(
+					{ db, env, auth, logger },
+					{
+						templateType: input.templateType,
+						organizationId: organizationId!,
+						recipientEmail: input.email,
+						targetAudience: input.target
+					}
+				);
+			} catch (error) {
+				const message = error instanceof Error ? error.message : 'email_send_failed';
 				throw new TRPCError({
 					code: 'PRECONDITION_FAILED',
-					message: 'smtp_not_configured'
+					message
 				});
 			}
 
-			const template = await db.query.template.findFirst({
-				where: and(
-					eq(schema.template.organizationId, organizationId!),
-					eq(schema.template.type, input.templateType),
-					eq(schema.template.target, 'CUSTOMER'),
-					eq(schema.template.enabled, true)
-				)
-			});
-
-			const variables: Record<string, unknown> = {
-				customer: {
-					name: 'Test Klant',
-					email: input.email
-				},
-				employee: {
-					name: 'Test Medewerker'
-				},
-				booking: {
-					name: 'Intake',
-					date: '12 mei 2026',
-					time: '14:00',
-					location: organization.location || 'Onbekende locatie'
-				},
-				branch: {
-					name: organization.name
-				}
-			};
-
-			const parsedBody = parseTemplateBody(template?.body as string | undefined);
-			const interpolatedBody = interpolateRecord(parsedBody, variables) as Record<string, unknown>;
-			const detailsInput =
-				typeof interpolatedBody.details === 'object' && interpolatedBody.details !== null
-					? (interpolatedBody.details as Record<string, unknown>)
-					: {};
-
-			const mailProps = {
-				companyName: toStringValue(interpolatedBody.companyName, organization.name),
-				companyAddress: toStringValue(interpolatedBody.companyAddress, organization.location || ''),
-				heading: toStringValue(interpolatedBody.heading, getDefaultHeading(input.templateType)),
-				content: toStringValue(interpolatedBody.content, getDefaultContent(input.templateType)),
-				buttonText: toStringValue(interpolatedBody.buttonText, 'Bekijk afspraak'),
-				buttonLink: toStringValue(interpolatedBody.buttonLink, 'https://salora.app'),
-				details: {
-					date: toStringValue(detailsInput.date, '12 mei 2026'),
-					time: toStringValue(detailsInput.time, '14:00'),
-					location: toStringValue(
-						detailsInput.location,
-						organization.location || 'Onbekende locatie'
-					)
-				}
-			};
-
-			return true;
+			return { success: true };
 		}),
 	getCommunications: privateProcedure
 		.input(z.object({}))

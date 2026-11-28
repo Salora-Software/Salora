@@ -1,5 +1,4 @@
 import type { AnyD1Database } from "drizzle-orm/d1";
-import type { EmailQueueMessage } from "@salora/mailer";
 import { z } from "zod";
 
 const envSchema = z.object({
@@ -8,7 +7,11 @@ const envSchema = z.object({
     .default("info"),
   DB: z.any().optional(),
   DB_DEV: z.any().optional(),
-  EMAIL_QUEUE: z.any().optional(),
+  MAIL_FALLBACK_SERVER: z.string().optional(),
+  MAIL_FALLBACK_PORT: z.string().optional(),
+  MAIL_FALLBACK_USERNAME: z.string().optional(),
+  MAIL_FALLBACK_PASSWORD: z.string().optional(),
+  MAIL_EMAIL_SENDER: z.string().optional(),
   // todo: do we want a default value for this? Im scared of accidentally forgetting and deploying to prod with development env
   NODE_ENV: z.enum(["development", "production"]).default("development"),
   TRUSTED_IPS: z
@@ -19,7 +22,6 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema> & {
   DB?: AnyD1Database;
   DB_DEV?: AnyD1Database;
-  EMAIL_QUEUE?: Queue<EmailQueueMessage>;
 };
 
 /**

@@ -10,7 +10,7 @@ import {
   createAppointmentContext,
   getBookingCutoffDateTime,
 } from "@/lib/appointment/appointment-context.service";
-import { enqueueTemplateEmail } from "@/lib/email-queue";
+import { sendTemplateEmail } from "@/lib/email";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
 
 import { createBookingInputSchema } from "./booking.schema";
@@ -22,12 +22,10 @@ export const createBookingHandler = base
     async ({
       input,
       context: {
-        var: { drizzle: db, auth, emailQueue },
-        req,
+        var: { drizzle: db, auth, env, logger, waitUntil },
       },
     }) => {
       const { organizationId, serviceId, employeeId, date, contact } = input;
-      const url = new URL(req.url);
 
       const initialSpan = getDaySpanForJsDate(date);
 
@@ -243,23 +241,27 @@ export const createBookingHandler = base
           eq(userTable.id, bestEmployee.member.userId),
       });
 
-      await enqueueTemplateEmail(emailQueue, {
-        templateType:
-          booking.status === "CONFIRMED"
-            ? "EMAIL_APPROVED"
-            : booking.status === "CANCELLED"
-              ? "EMAIL_CANCELED"
-              : booking.status === "DENIED"
-                ? "EMAIL_DENIED"
-                : "EMAIL_CREATED",
-        organizationId,
-        bookingId: booking.id,
-        targets: {
-          customerEmail: contact.email,
-          employeeEmail: employeeUser?.email,
-        },
-        origin: url.origin || "",
-      });
+      waitUntil(
+        sendTemplateEmail(
+          { db, env, auth, logger },
+          {
+            templateType:
+              booking.status === "CONFIRMED"
+                ? "EMAIL_APPROVED"
+                : booking.status === "CANCELLED"
+                  ? "EMAIL_CANCELED"
+                  : booking.status === "DENIED"
+                    ? "EMAIL_DENIED"
+                    : "EMAIL_CREATED",
+            organizationId,
+            bookingId: booking.id,
+            targets: {
+              customerEmail: contact.email,
+              employeeEmail: employeeUser?.email,
+            },
+          },
+        ),
+      );
 
       return { booking, calendarItem };
     },

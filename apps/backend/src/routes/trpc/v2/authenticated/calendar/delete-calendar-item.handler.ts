@@ -1,25 +1,25 @@
-import { DateTime } from 'luxon';
 import { eq } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { schema } from '@salora/database';
 import { getOrganization } from '@/lib/general';
 import type { PrivateContext } from '@/middleware/trpc';
 import type { DeleteCalendarItemInput } from './delete-calendar-item.schema';
-import { enqueueTemplateEmail } from "@/lib/email-queue";
+import { sendTemplateEmail } from "@/lib/email";
 
 export const deleteCalendarItemHandler = async ({
 	input: { id },
 	ctx: {
 		session: { user },
 		db,
-		req,
-		emailQueue
+		auth,
+		env,
+		logger,
+		waitUntil
 	}
 }: {
 	input: DeleteCalendarItemInput;
 	ctx: PrivateContext;
 }) => {
-	const url = new URL(req.url);
 	const existingItem = await db.query.calendarItem.findFirst({
 		where: (calendarItem, { eq }) => eq(calendarItem.id, id),
 		with: {
@@ -65,16 +65,20 @@ export const deleteCalendarItemHandler = async ({
 			.where(eq(schema.booking.id, booking.id));
 
 		if (organization && booking.customer && booking.status !== 'CANCELLED') {
-			await enqueueTemplateEmail(emailQueue, {
-				templateType: 'EMAIL_CANCELED',
-				organizationId: existingItem.organization.id,
-				bookingId: booking.id,
-				targets: {
-					customerEmail: booking.customer?.email,
-					employeeEmail: booking.employee?.user?.email
-				},
-				origin: url.origin || ''
-			});
+			waitUntil(
+				sendTemplateEmail(
+					{ db, env, auth, logger },
+					{
+						templateType: 'EMAIL_CANCELED',
+						organizationId: existingItem.organization.id,
+						bookingId: booking.id,
+						targets: {
+							customerEmail: booking.customer?.email,
+							employeeEmail: booking.employee?.user?.email
+						}
+					}
+				)
+			);
 		}
 	}
 

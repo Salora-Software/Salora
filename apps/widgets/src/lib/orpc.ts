@@ -7,8 +7,10 @@ import { t } from './translation';
 const DEFAULT_BACKEND_URL = 'http://localhost:5173';
 
 const normalizeBackendUrl = (url?: string | null): string => {
-	if (!url) return DEFAULT_BACKEND_URL;
-	return url.replace(/\/$/, '');
+	const base = (url ?? DEFAULT_BACKEND_URL).replace(/\/+$/, '');
+	// The API is mounted at `/api`; accept endpoints with or without it so a
+	// bare origin (e.g. `https://new.salora.app`) keeps working.
+	return /\/api$/.test(base) ? base : `${base}/api`;
 };
 
 const resolvedBackendUrl = normalizeBackendUrl();

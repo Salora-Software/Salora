@@ -11,7 +11,7 @@
 		"build": "bunx --bun vite build",
 		"build:docker": "DEPLOY_TARGET=docker bunx --bun vite build",
 		"build:worker": "DEPLOY_TARGET=worker bunx --bun vite build",
-		"build:embed": "vite build -c vite.embed.config.js",
+		"build:embed": "vite build -c vite.embed.config.ts",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

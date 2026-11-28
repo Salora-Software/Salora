@@ -44,7 +44,7 @@ const endpoint =
 	scriptEl?.dataset.endpoint ||
 	scriptEl?.dataset.backendUrl ||
 	new URLSearchParams(window.location.search).get('endpoint') ||
-	'https://app.salora.app';
+	'https://app.salora.app/api';
 
 mount(WidgetWrapper, {
 	target: targetDiv,

@@ -74,6 +74,8 @@
 		'December'
 	].map((month, i) => ({ value: String(i + 1), label: month }));
 
+	let scrollAreaEl = $state<HTMLElement | null>(null);
+
 	let bookingState = $state<BookingValues>({
 		appointment: {
 			value: '',
@@ -376,6 +378,7 @@
 						{:else if selectedStep?.name == 'Datum & Tijd'}
 							<ScrollArea
 								id="calendar-scroll-area"
+								bind:ref={scrollAreaEl}
 								class="h-87.25 *:data-scroll-area-scrollbar:fixed! *:data-scroll-area-scrollbar:right-0.5! *:data-scroll-area-scrollbar:py-[2.5px]"
 							>
 								<Calendar
@@ -405,16 +408,22 @@
 										);
 										bookingState.date.loading = false;
 
+										// Wait for Svelte to flush the DOM updates.
 										await tick();
-										const scrollArea = document.getElementById('calendar-scroll-area');
-										if (scrollArea) {
-											const viewport = scrollArea.querySelector('[data-scroll-area-viewport]');
-											if (viewport) {
-												viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' });
-											} else {
-												scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: 'smooth' });
+
+										// requestAnimationFrame lets the browser finish layout so
+										// scrollHeight is accurate. Query through the bound element
+										// so this also works inside a shadow DOM.
+										requestAnimationFrame(() => {
+											if (scrollAreaEl) {
+												const viewport =
+													scrollAreaEl.querySelector('[data-scroll-area-viewport]') || scrollAreaEl;
+												viewport.scrollTo({
+													top: viewport.scrollHeight,
+													behavior: 'smooth'
+												});
 											}
-										}
+										});
 									}}
 									onPlaceholderChange={async (value) => {
 										const { year, month } = value;

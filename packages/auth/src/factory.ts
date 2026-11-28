@@ -5,11 +5,23 @@ import { magicLink, openAPI, organization } from "better-auth/plugins";
 import { schema, type DatabaseType } from "@salora/database";
 
 // 1. Exporteer de factory-functie
+export interface CreateAuthOptions {
+  basePath?: string;
+  /**
+   * Delivers the magic-link sign-in email. When omitted the link is only
+   * logged (useful for local development).
+   */
+  sendMagicLink?: (data: {
+    email: string;
+    url: string;
+  }) => Promise<void> | void;
+}
+
 export const createAuth = (
   db: DatabaseType,
   origin: string,
   trustedOrigins: string[],
-  options: { basePath?: string } = {},
+  options: CreateAuthOptions = {},
 ) => {
   // 3. Retourneer de Better Auth instance
   return betterAuth({
@@ -128,6 +140,10 @@ export const createAuth = (
       }),
       magicLink({
         sendMagicLink: async ({ email, url }) => {
+          if (options.sendMagicLink) {
+            await options.sendMagicLink({ email, url });
+            return;
+          }
           console.log("Sending magic link to:", email);
           console.log("Magic link URL:", url);
         },

@@ -7,6 +7,8 @@ export {
 export { default as ForgotPasswordEmail } from "./forgot-password";
 // export { ForgotPasswordEmailSchema, type ForgotPasswordEmailVariables } from './forgot-password.config';
 
+export { default as MagicLinkEmail } from "./magic-link";
+
 export { default as AppointmentCancelledEmail } from "./appointment-cancelled";
 // export { AppointmentCancelledEmailSchema, type AppointmentCancelledEmailVariables } from './appointment-cancelled.config';
 

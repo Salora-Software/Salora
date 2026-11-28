@@ -39,23 +39,33 @@ export const fetchBookingData = async (
 					availabilities: true,
 					calendarItems: {
 						// Using where closure for dates (assuming string format in SQLite)
-						where: (items, { and, lt, gt, notInArray }) =>
+						where: (items, { and, lt, gt }) =>
 							and(
 								lt(items.startTime, searchSpan.end!.toJSDate()),
-								gt(items.endTime, searchSpan.start!.toJSDate()),
-								notInArray(
-									items.bookingId,
-									db
-										.select({ id: schema.booking.id })
-										.from(schema.booking)
-										.where(eq(schema.booking.status, 'CANCELLED'))
-								)
+								gt(items.endTime, searchSpan.start!.toJSDate())
 							)
 					}
 				}
 			}
 		}
 	});
+
+	// Cancelled bookings must not block slots, but filtering them in SQL with a
+	// `NOT IN (subquery)` would also drop every row whose `bookingId` is NULL
+	// (time-off items), because `NULL NOT IN (...)` is never true. Filter in
+	// memory instead so time-off entries survive.
+	const cancelledBookings = await db.query.booking.findMany({
+		where: eq(schema.booking.status, 'CANCELLED'),
+		columns: { id: true }
+	});
+	const cancelledBookingIds = new Set(cancelledBookings.map((b) => b.id));
+
+	for (const employee of employees) {
+		if (!employee.member?.calendarItems) continue;
+		employee.member.calendarItems = employee.member.calendarItems.filter(
+			(item) => !item.bookingId || !cancelledBookingIds.has(item.bookingId)
+		);
+	}
 
 	return { organization, service, employees };
 };

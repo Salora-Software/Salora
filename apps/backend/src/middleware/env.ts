@@ -6,7 +6,7 @@ import type { AppBindings } from "@/lib/factory";
 export function createEnvMiddleware(env: Env) {
   return createMiddleware<AppBindings>(async (c, next) => {
     c.set("env", env);
-    c.set("emailQueue", env.EMAIL_QUEUE);
+    c.set("waitUntil", (promise) => c.executionCtx.waitUntil(promise));
     await next();
   });
 }

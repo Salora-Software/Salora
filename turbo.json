@@ -6,10 +6,6 @@
 		"BETTER_AUTH_SECRET",
 		"DATABASE_URL",
 		"DEPLOY_TARGET",
-		"EMAIL_REDIS_HOST",
-		"EMAIL_REDIS_PASSWORD",
-		"EMAIL_REDIS_PORT",
-		"EMAIL_REDIS_USERNAME",
 		"MAIL_EMAIL_SENDER",
 		"MAIL_FALLBACK_PASSWORD",
 		"MAIL_FALLBACK_PORT",
@@ -18,10 +14,6 @@
 		"PORT",
 		"PUBLIC_CDN_URL",
 		"PUBLIC_FRONTEND_URL",
-		"REDIS_HOST",
-		"REDIS_PASSWORD",
-		"REDIS_PORT",
-		"REDIS_USERNAME",
 		"S3_BUCKET",
 		"SECRET_ACCESS_KEY",
 		"TRUSTED_IPS",
@@ -93,9 +85,6 @@
 			"persistent": true,
 			"dependsOn": [
 				"^db:worker:apply:local"
-			],
-			"with": [
-				"email-worker#dev:worker"
 			]
 		},
 		"lint": {},

@@ -4,8 +4,7 @@ import { schema } from "@salora/database";
 import { eq } from "drizzle-orm";
 
 import { protectedBase } from "../../bases/protected";
-import { enqueueTemplateEmail } from "@/lib/email-queue";
-import { ERROR_MESSAGES } from "@/lib/error-messages";
+import { sendTemplateEmail } from "@/lib/email";
 
 import { cancelAppointmentInputSchema } from "./booking.schema";
 
@@ -16,13 +15,10 @@ export const cancelAppointmentHandler = protectedBase
     async ({
       input: { appointmentId, branchId },
       context: {
-        var: { drizzle: db, emailQueue },
-        req,
+        var: { drizzle: db, auth, env, logger, waitUntil },
         session,
       },
     }) => {
-      const url = new URL(req.url);
-
       const customer = await db.query.customer.findFirst({
         where: (customerTable, { eq }) =>
           eq(customerTable.userId, session.user.id),
@@ -86,16 +82,20 @@ export const cancelAppointmentHandler = protectedBase
         .set({ status: "CANCELLED" })
         .where(eq(schema.booking.id, calendarItem.bookingId!));
 
-      await enqueueTemplateEmail(emailQueue, {
-        templateType: "EMAIL_CANCELED",
-        organizationId: branchId,
-        bookingId: booking.id,
-        targets: {
-          customerEmail: booking.customer?.email,
-          employeeEmail: booking.employee?.user?.email,
-        },
-        origin: url.origin || "",
-      });
+      waitUntil(
+        sendTemplateEmail(
+          { db, env, auth, logger },
+          {
+            templateType: "EMAIL_CANCELED",
+            organizationId: branchId,
+            bookingId: booking.id,
+            targets: {
+              customerEmail: booking.customer?.email,
+              employeeEmail: booking.employee?.user?.email,
+            },
+          },
+        ),
+      );
 
       return { success: true };
     },

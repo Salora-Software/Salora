@@ -5,15 +5,17 @@ import { schema } from '@salora/database';
 import { getOrganization } from '@/lib/general';
 import type { PrivateContext } from '@/middleware/trpc';
 import type { UpsertCalendarItemInput } from './upsert-calendar-item.schema';
-import { enqueueTemplateEmail } from "@/lib/email-queue";
+import { sendTemplateEmail } from "@/lib/email";
 
 export const upsertCalendarItemHandler = async ({
 	input,
 	ctx: {
 		session: { user },
 		db,
-		req,
-		emailQueue
+		auth,
+		env,
+		logger,
+		waitUntil
 	}
 }: {
 	input: UpsertCalendarItemInput;
@@ -21,7 +23,6 @@ export const upsertCalendarItemHandler = async ({
 }) => {
 	const { title, startTime, endTime, notes, type, organizationId } = input;
 	const id = 'id' in input ? input.id : undefined;
-	const url = new URL(req.url);
 
 	const organization = await getOrganization(db, organizationId);
 	if (!organization) {
@@ -168,19 +169,23 @@ export const upsertCalendarItemHandler = async ({
 					});
 				}
 
-				await enqueueTemplateEmail(emailQueue, {
-					templateType,
-					organizationId,
-					bookingId: booking.id,
-					targets: {
-						customerEmail: booking.customer?.email,
-						employeeEmail:
-							memberChanged && newMember?.user?.email
-								? newMember.user.email
-								: booking.employee?.user?.email
-					},
-					origin: url.origin || ''
-				});
+				waitUntil(
+					sendTemplateEmail(
+						{ db, env, auth, logger },
+						{
+							templateType,
+							organizationId,
+							bookingId: booking.id,
+							targets: {
+								customerEmail: booking.customer?.email,
+								employeeEmail:
+									memberChanged && newMember?.user?.email
+										? newMember.user.email
+										: booking.employee?.user?.email
+							}
+						}
+					)
+				);
 			}
 		}
 	} else {

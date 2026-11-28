@@ -1,6 +1,9 @@
-import { createDb, schema } from "@salora/database";
+import type { DatabaseType } from "@salora/database";
+import { schema } from "@salora/database";
 import type { MailCredential } from "@salora/mailer";
-import type { Env } from "./types";
+import { and, eq } from "drizzle-orm";
+
+import type { Env } from "@/lib/env";
 
 const toPort = (value?: string): number => {
   const parsed = Number(value);
@@ -8,14 +11,19 @@ const toPort = (value?: string): number => {
 };
 
 export const getCredentials = async (
+  db: DatabaseType,
   env: Env,
   organizationId: string,
+  options: { includeFallback?: boolean } = {},
 ): Promise<MailCredential[]> => {
-  const db = createDb(env.DB as any);
-  const allCommunications = await db.select().from(schema.communicationSetting);
-  const communication = allCommunications.find(
-    (item) => item.organizationId === organizationId && item.type === "EMAIL",
-  );
+  const { includeFallback = true } = options;
+
+  const communication = await db.query.communicationSetting.findFirst({
+    where: and(
+      eq(schema.communicationSetting.organizationId, organizationId),
+      eq(schema.communicationSetting.type, "EMAIL"),
+    ),
+  });
 
   const settings = communication?.settings ?? {};
 
@@ -33,6 +41,7 @@ export const getCredentials = async (
       : null;
 
   const fallbackCredential: MailCredential | null =
+    includeFallback &&
     env.MAIL_FALLBACK_SERVER &&
     env.MAIL_FALLBACK_USERNAME &&
     env.MAIL_FALLBACK_PASSWORD
@@ -47,6 +56,6 @@ export const getCredentials = async (
       : null;
 
   return [orgCredential, fallbackCredential].filter(
-    (cred): cred is MailCredential => cred !== null,
+    (credential): credential is MailCredential => credential !== null,
   );
 };

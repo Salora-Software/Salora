@@ -30,6 +30,11 @@
   // Secrets (BETTER_AUTH_SECRET, SMTP creds) are set with
   // `wrangler secret put <NAME> --env <name>` and are NOT stored here.
   //
+  // Emails are sent directly by this Worker (no queue/email-worker).
+  // Set MAIL_EMAIL_SENDER plus MAIL_FALLBACK_SERVER / MAIL_FALLBACK_PORT /
+  // MAIL_FALLBACK_USERNAME / MAIL_FALLBACK_PASSWORD as secrets per env.
+  // For local `wrangler dev` / `vite dev`, put them in a `.dev.vars` file.
+  //
   // Database safety: the backend picks the D1 binding from NODE_ENV.
   //   NODE_ENV=production  -> env.DB      (prod database)
   //   NODE_ENV=development -> env.DB_DEV  (dev database)
@@ -46,11 +51,6 @@
         "LOG_LEVEL": "info",
         "PUBLIC_FRONTEND_URL": "https://app.salora.app",
         "PUBLIC_CDN_URL": "https://cdn.salora.app",
-        "MAIL_FALLBACK_SERVER": "example.smtp.com",
-        "MAIL_FALLBACK_PORT": "587",
-        "MAIL_FALLBACK_USERNAME": "usernam",
-        "MAIL_FALLBACK_PASSWORD": "password",
-        "MAIL_EMAIL_SENDER": "noreply@example.com",
         "TRUSTED_IPS": "https://app.salora.app",
       },
       "d1_databases": [
@@ -63,14 +63,6 @@
           "database_id": "8d216c04-0f72-4f32-a614-2302798af42c",
         },
       ],
-      "queues": {
-        "producers": [
-          {
-            "binding": "EMAIL_QUEUE",
-            "queue": "email-jobs",
-          },
-        ],
-      },
     },
     "dev": {
       "name": "salora-dev",
@@ -81,11 +73,6 @@
         "LOG_LEVEL": "debug",
         "PUBLIC_FRONTEND_URL": "https://dev.salora.app",
         "PUBLIC_CDN_URL": "https://cdn.salora.app",
-        "MAIL_FALLBACK_SERVER": "example.smtp.com",
-        "MAIL_FALLBACK_PORT": "587",
-        "MAIL_FALLBACK_USERNAME": "usernam",
-        "MAIL_FALLBACK_PASSWORD": "password",
-        "MAIL_EMAIL_SENDER": "noreply@example.com",
         "TRUSTED_IPS": "https://dev.salora.app,http://localhost:5173",
       },
       "d1_databases": [
@@ -97,14 +84,6 @@
           "database_id": "89f7d5a4-fa43-4c2a-9ba1-9ce071926089",
         },
       ],
-      "queues": {
-        "producers": [
-          {
-            "binding": "EMAIL_QUEUE",
-            "queue": "email-jobs",
-          },
-        ],
-      },
     },
   },
   // ----------------------------------------------------
@@ -121,11 +100,6 @@
       "LOG_LEVEL": "debug",
       "PUBLIC_FRONTEND_URL": "https://dev.salora.app",
       "PUBLIC_CDN_URL": "https://cdn.salora.app",
-      "MAIL_FALLBACK_SERVER": "example.smtp.com",
-      "MAIL_FALLBACK_PORT": "587",
-      "MAIL_FALLBACK_USERNAME": "usernam",
-      "MAIL_FALLBACK_PASSWORD": "password",
-      "MAIL_EMAIL_SENDER": "noreply@example.com",
       // `*.workers.dev` so better-auth accepts the generated preview origin.
       "TRUSTED_IPS": "https://dev.salora.app,http://localhost:5173,https://*.workers.dev",
     },
@@ -145,14 +119,6 @@
       "traces": {
         "enabled": true,
       },
-    },
-    "queues": {
-      "producers": [
-        {
-          "binding": "EMAIL_QUEUE",
-          "queue": "email-jobs",
-        },
-      ],
     },
   },
 }

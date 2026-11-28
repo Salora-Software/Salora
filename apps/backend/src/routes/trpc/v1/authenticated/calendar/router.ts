@@ -3,7 +3,7 @@ import { router as createRouter, privateProcedure } from '@/middleware/trpc';
 import { schema } from '@salora/database';
 import { TRPCError } from '@trpc/server';
 import { getEmployeeAvailabilityV2, getOrganization } from '@/lib/general';
-import type { EmailQueueMessage } from '@salora/mailer';
+import { sendTemplateEmail } from '@/lib/email';
 
 import { DateTime, Interval } from 'luxon';
 import { eq } from 'drizzle-orm';
@@ -284,7 +284,10 @@ export const router = createRouter({
 				ctx: {
 					session: { user },
 					db,
-					emailQueue
+					auth,
+					env,
+					logger,
+					waitUntil
 				}
 			}) => {
 				const { title, startTime, endTime, notes, type, organizationId } = input;
@@ -415,33 +418,21 @@ export const router = createRouter({
 							templateType = 'EMAIL_APPROVED';
 						}
 
-						if (templateType && emailQueue) {
-							const baseJob = {
-								version: 'v2' as const,
-								templateType,
-								organizationId,
-								bookingId: booking.id
-							};
-
-							const jobs: EmailQueueMessage[] = [];
-
-							if (booking.customer?.email) {
-								jobs.push({
-									...baseJob,
-									targetAudience: 'CUSTOMER'
-								});
-							}
-
-							if (booking.employee?.user?.email) {
-								jobs.push({
-									...baseJob,
-									targetAudience: 'EMPLOYEE'
-								});
-							}
-
-							if (jobs.length > 0) {
-								await Promise.all(jobs.map((job) => emailQueue.send(job)));
-							}
+						if (templateType) {
+							waitUntil(
+								sendTemplateEmail(
+									{ db, env, auth, logger },
+									{
+										templateType,
+										organizationId,
+										bookingId: booking.id,
+										targets: {
+											customerEmail: booking.customer?.email,
+											employeeEmail: booking.employee?.user?.email
+										}
+									}
+								)
+							);
 						}
 					}
 				} else {

@@ -180,8 +180,8 @@
 				loading = true;
 				try {
 					await trpc.v1.authenticated.communication.sendTestEmail.mutate({
-						subject,
-						body: renderedMailHtml,
+						templateType: templateId,
+						target: target === 'EMPLOYEE' ? 'EMPLOYEE' : 'CUSTOMER',
 						email: testEmail
 					});
 					toast.success('Test e-mail is succesvol verzonden');

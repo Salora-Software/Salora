@@ -1,26 +1,25 @@
-import { DateTime } from 'luxon';
 import { eq } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { schema } from '@salora/database';
 import { getOrganization } from '@/lib/general';
 import type { PrivateContext } from '@/middleware/trpc';
 import type { UpdateCalendarItemInput } from './update-calendar-item.schema';
-import { enqueueTemplateEmail } from "@/lib/email-queue";
+import { sendTemplateEmail } from "@/lib/email";
 
 export const updateCalendarItemHandler = async ({
 	input: { id, startTime, endTime },
 	ctx: {
 		session: { user },
 		db,
-		req,
-		emailQueue
+		auth,
+		env,
+		logger,
+		waitUntil
 	}
 }: {
 	input: UpdateCalendarItemInput;
 	ctx: PrivateContext;
 }) => {
-	const url = new URL(req.url);
-
 	const existingItem = await db.query.calendarItem.findFirst({
 		where: (calendarItem, { eq }) => eq(calendarItem.id, id),
 		with: {
@@ -74,16 +73,20 @@ export const updateCalendarItemHandler = async ({
 		const booking = existingItem.booking;
 
 		if (booking.customer) {
-			await enqueueTemplateEmail(emailQueue, {
-				templateType: 'EMAIL_APPROVED',
-				organizationId: existingItem.organization.id,
-				bookingId: booking.id,
-				targets: {
-					customerEmail: booking.customer?.email,
-					employeeEmail: booking.employee?.user?.email
-				},
-				origin: url.origin || ''
-			});
+			waitUntil(
+				sendTemplateEmail(
+					{ db, env, auth, logger },
+					{
+						templateType: 'EMAIL_APPROVED',
+						organizationId: existingItem.organization.id,
+						bookingId: booking.id,
+						targets: {
+							customerEmail: booking.customer?.email,
+							employeeEmail: booking.employee?.user?.email
+						}
+					}
+				)
+			);
 		}
 	}
 

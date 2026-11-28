@@ -1,12 +1,13 @@
-import { createDb, schema } from "@salora/database";
+import { generateDirectMagicLink } from "@salora/auth";
+import { schema } from "@salora/database";
 import { renderEmail } from "@salora/emails";
-import type {
-  EmailTargetAudience,
-  TemplateEmailQueueMessage,
-} from "@salora/mailer";
 import { and, eq } from "drizzle-orm";
-import type { Env } from "./types";
-import { createAuth, generateDirectMagicLink } from "@salora/auth";
+
+import type {
+  EmailContext,
+  EmailTargetAudience,
+  TemplateEmailRequest,
+} from "./types";
 
 interface ResolvedTemplateEmail {
   senderName: string;
@@ -15,6 +16,8 @@ interface ResolvedTemplateEmail {
   subject: string;
   body: string;
 }
+
+type ResolveContext = Pick<EmailContext, "db" | "env" | "auth">;
 
 const DEFAULT_SENDER = "noreply@salora.app";
 
@@ -172,11 +175,10 @@ const formatTime = (date: Date, timeZone: string): string =>
   }).format(date);
 
 export const resolveTemplateEmail = async (
-  payload: TemplateEmailQueueMessage,
-  env: Env,
+  payload: TemplateEmailRequest,
+  ctx: ResolveContext,
 ): Promise<ResolvedTemplateEmail | null> => {
-  const db = createDb(env.DB as any);
-  const auth = createAuth(db, payload.origin, [payload.origin]);
+  const { db, env, auth } = ctx;
 
   const organization = await db.query.organization.findFirst({
     where: eq(schema.organization.id, payload.organizationId),
@@ -227,7 +229,7 @@ export const resolveTemplateEmail = async (
   const customerEmail = booking?.customer?.email || "";
   const employeeEmail = booking?.employee?.user?.email || "";
   const recipientEmail = isTestTemplate
-    ? "test@salora.app"
+    ? payload.recipientEmail || "test@salora.app"
     : targetAudience === "EMPLOYEE"
       ? employeeEmail
       : customerEmail;
@@ -246,13 +248,7 @@ export const resolveTemplateEmail = async (
     ),
   });
 
-  if (template && !template.enabled) {
-    console.info("Skipping email because template is disabled", {
-      organizationId: payload.organizationId,
-      templateType: payload.templateType,
-      targetAudience,
-      bookingId: payload.bookingId,
-    });
+  if (template && !template.enabled && !isTestTemplate) {
     return null;
   }
 
@@ -369,4 +365,3 @@ export const resolveTemplateEmail = async (
     body,
   };
 };
-// Small edit

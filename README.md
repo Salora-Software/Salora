@@ -55,7 +55,7 @@ Salora Core is designed to run on Cloudflare Workers. Cloudflare provides the ru
 
 The recommended way to deploy is through Cloudflare's deployment flow.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=<your git repo URL>)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Salora-Software/Salora)
 
 For local development, the Worker can also be run in a local environment. Tools such as [Cell](https://celld.dev/) can be used to work with the project without deploying it to Cloudflare.
 

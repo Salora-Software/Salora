@@ -1,33 +1,32 @@
 ---
 title: Installation & Deployment
-description: Choose your preferred method to set up and deploy Salora Core.
+description: Set up and run Salora Core locally or deploy it to Cloudflare Workers.
 icon: Download
 ---
 
-Salora Core is designed with flexibility in mind. Whether you are setting up a local development environment for contributing, or deploying the system to production, you can choose the architecture that best fits your infrastructure.
+Salora Core is built to run on Cloudflare Workers. This is the intended way to run it in production, using Cloudflare's edge infrastructure.
 
+You don't necessarily need to deploy it to get started, though. You can also run Salora Core locally for development and testing. Tools like [Workerd](https://blog.cloudflare.com/workerd-open-source-workers-runtime/) make it possible to run the Worker in a local environment.
 
+## Deployment
 
-> Before starting any installation, ensure you have your environment variables configured. Copy `.env.example` to `.env` and configure your database credentials.
-
-## Deployment Environments
-
-Select the guide that matches your target environment. Salora supports edge deployments, containerized hosting, and local monorepo development.
+Choose how you want to run Salora Core:
 
 <Cards>
   <Card 
-    title="Local Development" 
-    description="Set up the Turborepo monorepo with Bun for local development and testing." 
-    href="/docs/installation/local" 
-  />
-  <Card 
-    title="Cloudflare Pages" 
-    description="Deploy the frontend and tRPC API to the edge using Cloudflare." 
+    title="Cloudflare Workers" 
+    description="Deploy Salora Core to Cloudflare Workers. Includes a one-click deployment option." 
     href="/docs/installation/cloudflare-workers" 
   />
   <Card 
-    title="Docker Deployment" 
-    description="Run Salora and PostgreSQL in an isolated containerized environment." 
-    href="/docs/installation/docker" 
+    title="Local Development" 
+    description="Run Salora Core locally using Bun and Workerd for development and testing." 
+    href="/docs/installation/local" 
   />
 </Cards>
+
+## Deploy to Cloudflare
+
+You can also get started with a one-click deployment:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=%3Cyour%20git%20repo%20URL%3E)

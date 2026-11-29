@@ -4,47 +4,53 @@ description: Open-source booking system built with SvelteKit, Cloudflare Workers
 icon: Album
 ---
 
+---
+title: Overview
+description: Open-source booking system built with SvelteKit, Cloudflare Workers, and tRPC.
+icon: Album
+---
+
 <Callout title="Active Development" type="warn">
-  Salora Core is currently in active development. While the foundational architecture is operational, it is not a plug-and-play solution out of the box. Deploying and utilizing the system requires manual setup, configuration of external providers (Cloudflare, PostgreSQL, SMTP), and sufficient technical expertise to adapt it to your environment.
+  Salora Core is currently in active development. Features and APIs may change as the project evolves. Contributions and feedback are welcome.
 </Callout>
 
-Welcome to the Salora Core documentation. This guide provides the foundational knowledge required to develop, deploy, and scale the open-source booking system.
+Welcome to the Salora Core documentation. Here you'll find everything you need to get started, run, configure, and work with Salora.
 
 ## What is Salora?
 
-Salora started as a passionate project to solve complex scheduling challenges for service-based businesses. While our roots are in the Netherlands and the current interface is fully Dutch, the platform is built for global scale. We are actively migrating to a complete internationalization (i18n) architecture to support users worldwide.
+Salora is an open-source booking and management system built for service-based businesses. It started as a project to simplify appointment scheduling and the day-to-day management of businesses such as salons and barbershops.
 
-It serves as a modern, robust foundation for booking management, customer relationship handling, and team scheduling.
+The platform provides a foundation for handling bookings, customers, services, employees, and availability. It is designed to be integrated into existing websites and applications through its booking widget and API.
 
-**License**: AGPLv3
+Salora is built around Cloudflare Workers and uses SvelteKit for its frontend. The project is currently focused on the Dutch market, with internationalization being developed for broader use.
+
+**License:** AGPLv3
 
 ## Technology Stack
 
-Salora utilizes a high-performance stack optimized for edge environments:
+Salora uses a modern stack built around Cloudflare's edge infrastructure:
 
 - **Frontend:** SvelteKit with TypeScript
-- **Backend:** Cloudflare Workers for serverless edge compute
+- **Runtime:** Cloudflare Workers
 - **API:** tRPC for end-to-end type safety
-- **Database:** Prisma ORM
+- **Database:** Cloudflare D1 with Drizzle ORM
+- **Storage:** Cloudflare R2
 - **Documentation:** Fumadocs with MDX
-
-
 
 ## Getting Started
 
-Choose your starting point based on your implementation goals:
+Choose where you want to start:
 
 <Cards>
   <Card title="Installation & Setup" href="/docs/installation" />
-  <Card title="Project Structure" href="/docs/project-structure" />
-  <Card title="Architecture Overview" href="/docs/architecture" />
   <Card title="Live Interactive Demo" href="/docs/demo" />
 </Cards>
 
 ## Key Features
 
-- Full-featured booking and appointment management.
-- Customer relationship management (CRM).
-- Advanced service and employee scheduling.
-- Dynamic opening hours and availability engine.
-- Calendar integration and dashboard analytics.
+- **Booking Management:** Create and manage appointments with a flexible booking system.
+- **Customer Management:** Keep track of customers, their details, and booking history.
+- **Employee Scheduling:** Manage employees, services, working hours, and availability.
+- **Availability Engine:** Dynamically calculate available time slots and prevent scheduling conflicts.
+- **Booking Widget:** Integrate the booking experience into existing websites and platforms.
+- **Dashboard:** Manage bookings, customers, and business settings from one place.

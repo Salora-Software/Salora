@@ -151,7 +151,10 @@
 							href={`https://salora.app/prijzen?plan=${plan.id}&billing=${billing}`}
 							target="_blank"
 							rel="noopener noreferrer"
-							class={cn(buttonVariants({ size: 'lg' }), 'mt-4  w-full')}
+							class={cn(
+								buttonVariants({ size: 'lg', variant: plan.featured ? 'default' : 'outline' }),
+								'mt-4  w-full'
+							)}
 						>
 							Aanmelden
 						</a>

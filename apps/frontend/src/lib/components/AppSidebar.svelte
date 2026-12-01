@@ -408,8 +408,8 @@
 														<div class="overflow-hidden">
 															<a href={item.url} class="block px-2 pb-1.5">
 																<p class="text-foreground/70 text-xs leading-tight">
-																	Kies een pakket om je afspraken en gegevens te behouden en Salora
-																	te blijven gebruiken.
+																	Je hebt nog geen pakket gekozen. Kies een pakket en behou je
+																	gegevens en afspraken.
 																</p>
 																<p class="text-foreground -mt-2.5 text-right text-xs font-semibold">
 																	{trialDaysLeft > 0

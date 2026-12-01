@@ -40,9 +40,11 @@
 	import { cn } from '$lib/utils';
 	import { env } from '$env/dynamic/public';
 	import Rocket from '@solar-icons/svelte/bold-duotone/rocket';
+	import PricingDialog from '$lib/components/PricingDialog.svelte';
 	import { Debounced, useDebounce } from 'runed';
 	let accountSettings = $state(false);
 	let upgradeOpen = $state(false);
+	let pricingOpen = $state(false);
 	const debouncedUpgradeOpen = useDebounce(() => {
 		upgradeOpen = false;
 	}, 200);
@@ -384,7 +386,7 @@
 																props?.class || '',
 																'text-foreground cursor-pointer bg-transparent hover:bg-transparent'
 															)}
-															onclick={() => goto(item.url)}
+															onclick={() => (pricingOpen = true)}
 														>
 															<item.icon
 																color="var(--primary)"
@@ -406,7 +408,11 @@
 															: 'grid-rows-[0fr] opacity-0'}"
 													>
 														<div class="overflow-hidden">
-															<a href={item.url} class="block px-2 pb-1.5">
+															<button
+																type="button"
+																class="block w-full px-2 pb-1.5 text-left"
+																onclick={() => (pricingOpen = true)}
+															>
 																<p class="text-foreground/70 text-xs leading-tight">
 																	Je hebt nog geen pakket gekozen. Kies een pakket en behou je
 																	gegevens en afspraken.
@@ -416,7 +422,7 @@
 																		? `Nog ${trialDaysLeft} dagen`
 																		: 'Proefperiode verlopen'}
 																</p>
-															</a>
+															</button>
 														</div>
 													</div>
 												</Collapsible.Content>
@@ -659,3 +665,5 @@
 		</p>
 	</Sidebar.Footer>
 </Sidebar.Root>
+
+<PricingDialog bind:open={pricingOpen} />

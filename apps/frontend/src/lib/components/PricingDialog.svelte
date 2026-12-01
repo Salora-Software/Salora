@@ -51,7 +51,7 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content class="max-h-[92dvh] overflow-y-auto p-0 sm:max-w-3xl">
-		<div class="p-4 px-5">
+		<div class="p-5">
 			<div class="flex w-full justify-between">
 				<Dialog.Header>
 					<div class="flex items-center gap-2">

@@ -39,6 +39,8 @@
 	import * as Collapsible from '$lib/components/ui/collapsible';
 	import { cn } from '$lib/utils';
 	import { env } from '$env/dynamic/public';
+	import Rocket from '@solar-icons/svelte/bold-duotone/rocket';
+	import Sparkles from '@solar-icons/svelte/bold-duotone/sparkles';
 	let accountSettings = $state(false);
 	let {
 		open = $bindable(false),
@@ -58,6 +60,21 @@
 	const branches = $derived(branchesState.value.branches);
 	const activeBranch = $derived(branches.find((branch) => branch.active));
 	const appVersion = __APP_VERSION__;
+
+	// Free trial countdown (28 days from account creation).
+	const TRIAL_DAYS = 28;
+	let now = $state(Date.now());
+	const trialDaysLeft = $derived.by(() => {
+		const createdAt = data.session?.user?.createdAt;
+		if (!createdAt) return TRIAL_DAYS;
+		const elapsedDays = Math.floor((now - new Date(createdAt).getTime()) / 86_400_000);
+		return Math.max(0, TRIAL_DAYS - elapsedDays);
+	});
+
+	onMount(() => {
+		const interval = setInterval(() => (now = Date.now()), 60 * 60 * 1000);
+		return () => clearInterval(interval);
+	});
 
 	// Menu items.
 	const items = {
@@ -85,6 +102,12 @@
 				}
 			],
 			bottom: [
+				{
+					id: 'upgrade',
+					url: '/upgrade',
+					icon: Rocket,
+					special: true
+				},
 				{
 					id: 'settings',
 					url: '/settings/general',
@@ -330,56 +353,92 @@
 							<Sidebar.Menu>
 								<!-- {#each (items[page.url.pathname.split('/')[1] as keyof typeof items] || items.default)[key] as item} -->
 								{#each value as item}
-									<Sidebar.MenuItem
-										class={(() => {
-											const current = page.url.pathname;
-											// Find the length of the matching prefix between current and item.url
-											const matchLength = (a: string, b: string) => {
-												let i = 0;
-												while (i < a.length && i < b.length && a[i] === b[i]) i++;
-												return i;
-											};
-											// Get all menu items for this group
-											const groupItems = value;
-											// Find the item with the longest matching prefix
-											let bestMatch = groupItems.reduce(
-												(acc, cur) => {
-													const len = matchLength(current, cur.url);
-													return len > acc.len ? { len, url: cur.url } : acc;
-												},
-												{ len: 0, url: '' }
-											);
-											const isBest =
-												item.url === bestMatch.url &&
-												bestMatch.len > 0 &&
-												current.includes(item.url);
-											return isBest
-												? 'bg-secondary outline-border rounded-md outline-1'
-												: '' + key === 'bottom'
-													? `flex h-full flex-col items-end`
-													: '';
-										})()}
-									>
-										<Sidebar.MenuButton>
-											{#snippet child({ props })}
-												<Tooltip.Provider delayDuration={0} disabled={sidebar.open}>
-													<Tooltip.Root>
-														<Tooltip.Trigger class="w-full">
-															<a href={item.url} {...props} class={'w-full ' + props.class}>
-																<item.icon />
-																<span
-																	>{pageLabels[item.id as keyof typeof pageLabels] || item.id}
-																</span>
-															</a>
-														</Tooltip.Trigger>
-														<Tooltip.Content side="right">
-															<p>{pageLabels[item.id as keyof typeof pageLabels] || item.id}</p>
-														</Tooltip.Content>
-													</Tooltip.Root>
-												</Tooltip.Provider>
-											{/snippet}
-										</Sidebar.MenuButton>
-									</Sidebar.MenuItem>
+									{@const isSpecial = 'special' in item && Boolean(item.special)}
+									{#if isSpecial}
+										<Sidebar.MenuItem>
+											<a
+												href={item.url}
+												class="bg-secondary hover:bg-sidebar-accent border-border relative mb-2 flex flex-col justify-between gap-1 rounded-md border px-2 py-1.5 transition-colors group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:min-h-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
+											>
+												<span
+													class="bg-foreground/5 pointer-events-none absolute -top-5 -right-5 size-14 rounded-full blur-xl group-data-[collapsible=icon]:hidden"
+												></span>
+												<Sparkles
+													class="absolute -top-2.5 -right-2 size-4 group-data-[collapsible=icon]:hidden"
+												/>
+												<div
+													class="flex items-center gap-1 group-data-[collapsible=icon]:justify-center"
+												>
+													<item.icon class="size-5 shrink-0" />
+													<span class="text-sm font-semibold group-data-[collapsible=icon]:hidden">
+														Kies je pakket
+													</span>
+												</div>
+												<div class="space-y-0.5 group-data-[collapsible=icon]:hidden">
+													<p class="text-muted-foreground text-xs leading-tight">
+														Kies een pakket om je afspraken en gegevens te behouden en Salora te
+														blijven gebruiken.
+													</p>
+													<p class="text-foreground -mt-2 text-right text-xs font-semibold">
+														{trialDaysLeft > 0
+															? `Nog ${trialDaysLeft} dagen`
+															: 'Proefperiode verlopen'}
+													</p>
+												</div>
+											</a>
+										</Sidebar.MenuItem>
+									{:else}
+										<Sidebar.MenuItem
+											class={(() => {
+												const current = page.url.pathname;
+												// Find the length of the matching prefix between current and item.url
+												const matchLength = (a: string, b: string) => {
+													let i = 0;
+													while (i < a.length && i < b.length && a[i] === b[i]) i++;
+													return i;
+												};
+												// Get all menu items for this group
+												const groupItems = value;
+												// Find the item with the longest matching prefix
+												let bestMatch = groupItems.reduce(
+													(acc, cur) => {
+														const len = matchLength(current, cur.url);
+														return len > acc.len ? { len, url: cur.url } : acc;
+													},
+													{ len: 0, url: '' }
+												);
+												const isBest =
+													item.url === bestMatch.url &&
+													bestMatch.len > 0 &&
+													current.includes(item.url);
+												return isBest
+													? 'bg-secondary outline-border rounded-md'
+													: '' + key === 'bottom'
+														? `flex h-full flex-col items-end`
+														: '';
+											})()}
+										>
+											<Sidebar.MenuButton>
+												{#snippet child({ props })}
+													<Tooltip.Provider delayDuration={0} disabled={sidebar.open}>
+														<Tooltip.Root>
+															<Tooltip.Trigger class="w-full">
+																<a href={item.url} {...props} class={'w-full ' + props.class}>
+																	<item.icon />
+																	<span
+																		>{pageLabels[item.id as keyof typeof pageLabels] || item.id}
+																	</span>
+																</a>
+															</Tooltip.Trigger>
+															<Tooltip.Content side="right">
+																<p>{pageLabels[item.id as keyof typeof pageLabels] || item.id}</p>
+															</Tooltip.Content>
+														</Tooltip.Root>
+													</Tooltip.Provider>
+												{/snippet}
+											</Sidebar.MenuButton>
+										</Sidebar.MenuItem>
+									{/if}
 								{/each}
 							</Sidebar.Menu>
 						{:else}
@@ -411,10 +470,13 @@
 												<Collapsible.Content>
 													<Sidebar.MenuSub>
 														{#each innerValue as any[] as item}
+															{@const isSpecial = 'special' in item && Boolean(item.special)}
 															<Sidebar.MenuItem
-																class={page.url.pathname == item.url
-																	? 'bg-secondary outline-border rounded-md outline-1'
-																	: ''}
+																class={isSpecial
+																	? 'bg-primary/10 rounded-md'
+																	: page.url.pathname == item.url
+																		? 'bg-secondary outline-border rounded-md '
+																		: ''}
 															>
 																<Sidebar.MenuButton>
 																	{#snippet child({ props })}
@@ -426,7 +488,12 @@
 																						{...props}
 																						class={'w-full ' + props.class}
 																					>
-																						<item.icon />
+																						<item.icon
+																							color={isSpecial ? 'var(--primary)' : undefined}
+																							secondaryColor={isSpecial
+																								? 'color-mix(in oklab, var(--primary) 70%, var(--background))'
+																								: undefined}
+																						/>
 																						<span
 																							>{pageLabels[item.id as keyof typeof pageLabels] ||
 																								item.id}

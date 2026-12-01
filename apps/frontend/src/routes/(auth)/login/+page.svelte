@@ -11,37 +11,51 @@
 	let mode = $state<'login' | 'register'>('login');
 	let isRegister = $derived(mode === 'register');
 
+	// Only reveal validation issues once a field has been touched (blurred).
+	let touched = $state({ name: false, email: false, password: false });
+	function switchMode(next: 'login' | 'register') {
+		mode = next;
+		touched = { name: false, email: false, password: false };
+	}
+
 	// Where to send the user after a successful login/register (?redirectTo=/...)
 	const redirectTo = $derived(page.url.searchParams.get('redirectTo') ?? '/');
 </script>
 
-<div class="h-screen lg:grid lg:grid-cols-2">
-	<div class="bg-muted hidden lg:block">
-		<img
-			src="/images/counter.png"
-			alt="placeholder"
-			width="1920"
-			height="1080"
-			class="h-full w-full object-cover saturate-[0.6] dark:brightness-[0.2] dark:grayscale"
-		/>
-	</div>
-	<div class="flex items-center justify-center p-2.5 py-12">
-		{#if !isRegister}
-			<div class="mx-auto grid w-87.5 gap-6">
-				<div class="grid gap-2 text-center">
-					<h1 class="text-3xl font-bold">{t.login.login}</h1>
-					<p class="text-muted-foreground text-balance">
-						{t.login.loginDescription}
-					</p>
-				</div>
+<div
+	class="to-background dark:to-background flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-50 px-4 py-12 dark:from-sky-950/30"
+>
+	<div class="w-full max-w-md">
+		<a href="/" class="mb-2 flex items-center justify-center gap-0.5">
+			<img
+				src="/logos/logo-square.svg"
+				alt="Salora"
+				width="36"
+				height="36"
+				class="h-9 w-9 rounded-xl shadow-sm"
+			/>
+			<span
+				class="logo font-heading flex max-h-max items-end gap-1 text-2xl text-4xl leading-[1.05] font-bold font-semibold tracking-tight"
+				>alora</span
+			>
+		</a>
 
-				<form {...login.preflight(loginSchema)} class="grid gap-2" oninput={() => login.validate()}>
+		<div class="bg-card rounded-2xl border p-6 shadow-sm sm:p-8">
+			<div class="mb-6 grid gap-1.5 text-center">
+				<h1 class="text-2xl font-semibold tracking-tight">
+					{isRegister ? t.login.register : t.login.login}
+				</h1>
+				<p class="text-muted-foreground text-sm text-balance">
+					{isRegister ? t.login.signUpDescription : t.login.loginDescription}
+				</p>
+			</div>
+
+			{#if !isRegister}
+				<form {...login.preflight(loginSchema)} class="grid gap-5" oninput={() => login.validate()}>
 					<input type="hidden" name="redirectTo" value={redirectTo} />
 
-					<div class="mb-4 grid gap-2">
-						<Label for="login-email">
-							{t.login.email}
-						</Label>
+					<div class="grid gap-2">
+						<Label for="login-email">{t.login.email}</Label>
 						<Input
 							{...login.fields.email.as('email')}
 							id="login-email"
@@ -50,20 +64,21 @@
 							autocapitalize="none"
 							spellcheck="false"
 							class="h-10"
+							onblur={() => (touched.email = true)}
 						/>
-						{#each login.fields.email.issues() ?? [] as issue}
-							<p class="text-destructive text-sm">{issue.message}</p>
-						{/each}
+						{#if touched.email || login.submitted}
+							{#each login.fields.email.issues() ?? [] as issue}
+								<p class="text-destructive text-sm">{issue.message}</p>
+							{/each}
+						{/if}
 					</div>
 
-					<div class="mb-4 grid gap-2">
+					<div class="grid gap-2">
 						<div class="flex items-center">
-							<Label for="login-password">
-								{t.login.password}
-							</Label>
+							<Label for="login-password">{t.login.password}</Label>
 							<button
 								type="button"
-								class="ml-auto inline-block cursor-pointer border-none bg-transparent p-0 text-sm underline"
+								class="text-muted-foreground hover:text-foreground ml-auto cursor-pointer border-none bg-transparent p-0 text-sm underline-offset-4 hover:underline"
 							>
 								{t.login.forgotPassword}
 							</button>
@@ -74,13 +89,16 @@
 							placeholder="••••••••"
 							autocomplete="current-password"
 							class="h-10"
+							onblur={() => (touched.password = true)}
 						/>
-						{#each login.fields._password.issues() ?? [] as issue}
-							<p class="text-destructive text-sm">{issue.message}</p>
-						{/each}
+						{#if touched.password || login.submitted}
+							{#each login.fields._password.issues() ?? [] as issue}
+								<p class="text-destructive text-sm">{issue.message}</p>
+							{/each}
+						{/if}
 					</div>
 
-					<Button type="submit" disabled={login.pending} class="w-full">
+					<Button type="submit" disabled={login.pending} class="h-10 w-full">
 						{login.pending ? t.login.loggingIn : t.login.login}
 					</Button>
 
@@ -91,53 +109,43 @@
 					{/each}
 				</form>
 
-				<div class="mt-4 text-center text-sm">
+				<div class="text-muted-foreground mt-6 border-t pt-5 text-center text-sm">
 					{t.login.noAccount}
 					<button
 						type="button"
-						class="cursor-pointer border-none bg-transparent p-0 underline"
-						onclick={() => (mode = 'register')}
+						class="text-foreground cursor-pointer border-none bg-transparent p-0 font-medium underline-offset-4 hover:underline"
+						onclick={() => switchMode('register')}
 					>
 						{t.login.noAccountDescription}
 					</button>
 				</div>
-			</div>
-		{:else}
-			<div class="mx-auto grid w-87.5 gap-6">
-				<div class="grid gap-2 text-center">
-					<h1 class="text-3xl font-bold">{t.login.register}</h1>
-					<p class="text-muted-foreground text-balance">
-						{t.login.signUpDescription}
-					</p>
-				</div>
-
+			{:else}
 				<form
 					{...register.preflight(registerSchema)}
-					class="grid gap-2"
+					class="grid gap-5"
 					oninput={() => register.validate()}
 				>
 					<input type="hidden" name="redirectTo" value={redirectTo} />
 
-					<div class="mb-4 grid gap-2">
-						<Label for="register-name">
-							{t.login.name}
-						</Label>
+					<div class="grid gap-2">
+						<Label for="register-name">{t.login.name}</Label>
 						<Input
 							{...register.fields.name.as('text')}
 							id="register-name"
 							placeholder="John Doe"
 							autocomplete="name"
 							class="h-10"
+							onblur={() => (touched.name = true)}
 						/>
-						{#each register.fields.name.issues() ?? [] as issue}
-							<p class="text-destructive text-sm">{issue.message}</p>
-						{/each}
+						{#if touched.name || register.submitted}
+							{#each register.fields.name.issues() ?? [] as issue}
+								<p class="text-destructive text-sm">{issue.message}</p>
+							{/each}
+						{/if}
 					</div>
 
-					<div class="mb-4 grid gap-2">
-						<Label for="register-email">
-							{t.login.email}
-						</Label>
+					<div class="grid gap-2">
+						<Label for="register-email">{t.login.email}</Label>
 						<Input
 							{...register.fields.email.as('email')}
 							id="register-email"
@@ -146,29 +154,33 @@
 							autocapitalize="none"
 							spellcheck="false"
 							class="h-10"
+							onblur={() => (touched.email = true)}
 						/>
-						{#each register.fields.email.issues() ?? [] as issue}
-							<p class="text-destructive text-sm">{issue.message}</p>
-						{/each}
+						{#if touched.email || register.submitted}
+							{#each register.fields.email.issues() ?? [] as issue}
+								<p class="text-destructive text-sm">{issue.message}</p>
+							{/each}
+						{/if}
 					</div>
 
-					<div class="mb-4 grid gap-2">
-						<Label for="register-password">
-							{t.login.password}
-						</Label>
+					<div class="grid gap-2">
+						<Label for="register-password">{t.login.password}</Label>
 						<PasswordInput
 							{...register.fields._password.as('password')}
 							id="register-password"
 							placeholder="••••••••"
 							autocomplete="new-password"
 							class="h-10"
+							onblur={() => (touched.password = true)}
 						/>
-						{#each register.fields._password.issues() ?? [] as issue}
-							<p class="text-destructive text-sm">{issue.message}</p>
-						{/each}
+						{#if touched.password || register.submitted}
+							{#each register.fields._password.issues() ?? [] as issue}
+								<p class="text-destructive text-sm">{issue.message}</p>
+							{/each}
+						{/if}
 					</div>
 
-					<Button type="submit" disabled={register.pending} class="w-full">
+					<Button type="submit" disabled={register.pending} class="h-10 w-full">
 						{register.pending ? t.login.registering : t.login.signUp}
 					</Button>
 
@@ -179,17 +191,17 @@
 					{/each}
 				</form>
 
-				<div class="mt-4 text-center text-sm">
+				<div class="text-muted-foreground mt-6 border-t pt-5 text-center text-sm">
 					{t.login.haveAccount}
 					<button
 						type="button"
-						class="cursor-pointer border-none bg-transparent p-0 underline"
-						onclick={() => (mode = 'login')}
+						class="text-foreground cursor-pointer border-none bg-transparent p-0 font-medium underline-offset-4 hover:underline"
+						onclick={() => switchMode('login')}
 					>
 						{t.login.haveAccountDescription}
 					</button>
 				</div>
-			</div>
-		{/if}
+			{/if}
+		</div>
 	</div>
 </div>

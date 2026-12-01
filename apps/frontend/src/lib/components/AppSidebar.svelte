@@ -40,8 +40,22 @@
 	import { cn } from '$lib/utils';
 	import { env } from '$env/dynamic/public';
 	import Rocket from '@solar-icons/svelte/bold-duotone/rocket';
+	import { Debounced, useDebounce } from 'runed';
 	let accountSettings = $state(false);
 	let upgradeOpen = $state(false);
+	const debouncedUpgradeOpen = useDebounce(() => {
+		upgradeOpen = false;
+	}, 200);
+
+	function openUpgrade() {
+		debouncedUpgradeOpen.cancel(); // Annuleert eventuele lopende sluit-timer
+		upgradeOpen = true;
+	}
+
+	function closeUpgrade() {
+		debouncedUpgradeOpen();
+	}
+
 	let {
 		open = $bindable(false),
 		data
@@ -359,8 +373,8 @@
 											<Collapsible.Root
 												bind:open={upgradeOpen}
 												class="group/upgrade bg-primary/5 border-primary/20 rounded-md border group-data-[collapsible=icon]:size-8!"
-												onmouseenter={() => (upgradeOpen = true)}
-												onmouseleave={() => (upgradeOpen = false)}
+												onmouseenter={() => openUpgrade()}
+												onmouseleave={() => closeUpgrade()}
 											>
 												<Collapsible.Trigger>
 													{#snippet child({ props })}

@@ -368,8 +368,9 @@
 															{...props}
 															class={cn(
 																props?.class || '',
-																'hover:bg-primary/5 text-foreground bg-transparent'
+																'text-foreground cursor-pointer bg-transparent hover:bg-transparent'
 															)}
+															onclick={() => goto(item.url)}
 														>
 															<item.icon
 																color="var(--primary)"

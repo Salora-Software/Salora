@@ -72,7 +72,7 @@
 		<Popover.Root bind:open={calendarOpen}>
 			<Popover.Trigger
 				class={cn(
-					'hover:bg-accent flex h-9 max-w-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors sm:w-full'
+					'hover:bg-accent flex h-9 max-w-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors sm:order-last sm:w-full'
 				)}
 			>
 				<CalendarIcon size={16} class="text-muted-foreground shrink-0" />

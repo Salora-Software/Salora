@@ -66,7 +66,7 @@
 </script>
 
 <div
-	class="border-border/70 flex flex-col gap-2 border-b px-2 py-2 sm:h-[52px] sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-3 sm:py-0"
+	class="border-border/70 flex flex-col gap-2 border-b px-2 py-2 sm:grid sm:h-[52px] sm:grid-cols-[auto_1fr] sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-3 sm:py-0"
 >
 	<div class="grid w-full min-w-0 grid-cols-[1fr_auto] items-center gap-2 sm:w-auto">
 		<Popover.Root bind:open={calendarOpen}>
@@ -111,7 +111,7 @@
 		</div>
 	</div>
 
-	<div class="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+	<div class="flex w-full min-w-0 items-center justify-between gap-2 sm:w-auto">
 		<div class="border-border/70 flex h-8 shrink-0 items-stretch overflow-hidden rounded-md border">
 			<button
 				type="button"

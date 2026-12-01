@@ -156,7 +156,7 @@
 								'mt-4  w-full'
 							)}
 						>
-							Aanmelden
+							Kiezen
 						</a>
 					</div>
 				{/each}

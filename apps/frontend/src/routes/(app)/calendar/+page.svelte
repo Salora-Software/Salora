@@ -19,7 +19,6 @@
 		type BookingEditData
 	} from '$lib/components/calendar';
 	import { trpcQuery } from '$lib/trpc.js';
-	import { language } from '$lib/translation.js';
 	import type { BookingStatus } from '$lib/booking-status';
 	import LoaderCircle from '@solar-icons/svelte/linear/loader';
 	import { DateTime } from 'luxon';
@@ -260,7 +259,7 @@
 				date: fromDate(dt.toJSDate(), timezone),
 				dayStart: bounds.start,
 				dayEnd: bounds.end,
-				weekdayShort: dt.setLocale(language).toFormat('ccc'),
+				weekdayShort: dt.setLocale('nl').toFormat('ccc'),
 				dayNumber: dt.day,
 				bookedMinutes: booked,
 				availableMinutes: available,

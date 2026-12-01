@@ -6,7 +6,6 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { PasswordInput } from '$lib/components/ui/password-input';
-	import { t } from '$lib/translation';
 
 	let mode = $state<'login' | 'register'>('login');
 	let isRegister = $derived(mode === 'register');
@@ -43,10 +42,12 @@
 		<div class="bg-card rounded-2xl border p-6 shadow-sm sm:p-8">
 			<div class="mb-6 grid gap-1.5 text-center">
 				<h1 class="text-2xl font-semibold tracking-tight">
-					{isRegister ? t.login.register : t.login.login}
+					{isRegister ? 'Registreren' : 'Inloggen'}
 				</h1>
 				<p class="text-muted-foreground text-sm text-balance">
-					{isRegister ? t.login.signUpDescription : t.login.loginDescription}
+					{isRegister
+						? 'Vul je naam hieronder in om een nieuw account aan te maken'
+						: 'Vul je e-mailadres hieronder in om in te loggen'}
 				</p>
 			</div>
 
@@ -55,7 +56,7 @@
 					<input type="hidden" name="redirectTo" value={redirectTo} />
 
 					<div class="grid gap-2">
-						<Label for="login-email">{t.login.email}</Label>
+						<Label for="login-email">E-mail</Label>
 						<Input
 							{...login.fields.email.as('email')}
 							id="login-email"
@@ -75,12 +76,12 @@
 
 					<div class="grid gap-2">
 						<div class="flex items-center">
-							<Label for="login-password">{t.login.password}</Label>
+							<Label for="login-password">Wachtwoord</Label>
 							<button
 								type="button"
 								class="text-muted-foreground hover:text-foreground ml-auto cursor-pointer border-none bg-transparent p-0 text-sm underline-offset-4 hover:underline"
 							>
-								{t.login.forgotPassword}
+								Wachtwoord vergeten?
 							</button>
 						</div>
 						<PasswordInput
@@ -98,8 +99,8 @@
 						{/if}
 					</div>
 
-					<Button type="submit" disabled={login.pending} class="h-10 w-full">
-						{login.pending ? t.login.loggingIn : t.login.login}
+					<Button type="submit" disabled={login.pending > 0} class="h-10 w-full">
+						{login.pending ? 'Inloggen…' : 'Inloggen'}
 					</Button>
 
 					{#each login.fields
@@ -110,13 +111,13 @@
 				</form>
 
 				<div class="text-muted-foreground mt-6 border-t pt-5 text-center text-sm">
-					{t.login.noAccount}
+					Nog geen account?
 					<button
 						type="button"
 						class="text-foreground cursor-pointer border-none bg-transparent p-0 font-medium underline-offset-4 hover:underline"
 						onclick={() => switchMode('register')}
 					>
-						{t.login.noAccountDescription}
+						Maak een account aan
 					</button>
 				</div>
 			{:else}
@@ -128,7 +129,7 @@
 					<input type="hidden" name="redirectTo" value={redirectTo} />
 
 					<div class="grid gap-2">
-						<Label for="register-name">{t.login.name}</Label>
+						<Label for="register-name">Naam</Label>
 						<Input
 							{...register.fields.name.as('text')}
 							id="register-name"
@@ -145,7 +146,7 @@
 					</div>
 
 					<div class="grid gap-2">
-						<Label for="register-email">{t.login.email}</Label>
+						<Label for="register-email">E-mail</Label>
 						<Input
 							{...register.fields.email.as('email')}
 							id="register-email"
@@ -164,7 +165,7 @@
 					</div>
 
 					<div class="grid gap-2">
-						<Label for="register-password">{t.login.password}</Label>
+						<Label for="register-password">Wachtwoord</Label>
 						<PasswordInput
 							{...register.fields._password.as('password')}
 							id="register-password"
@@ -180,8 +181,8 @@
 						{/if}
 					</div>
 
-					<Button type="submit" disabled={register.pending} class="h-10 w-full">
-						{register.pending ? t.login.registering : t.login.signUp}
+					<Button type="submit" disabled={register.pending > 0} class="h-10 w-full">
+						{register.pending ? 'Account aanmaken…' : 'Aanmelden'}
 					</Button>
 
 					{#each register.fields
@@ -192,13 +193,13 @@
 				</form>
 
 				<div class="text-muted-foreground mt-6 border-t pt-5 text-center text-sm">
-					{t.login.haveAccount}
+					Heb je al een account?
 					<button
 						type="button"
 						class="text-foreground cursor-pointer border-none bg-transparent p-0 font-medium underline-offset-4 hover:underline"
 						onclick={() => switchMode('login')}
 					>
-						{t.login.haveAccountDescription}
+						Log in
 					</button>
 				</div>
 			{/if}

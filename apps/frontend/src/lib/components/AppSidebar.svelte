@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageLabels } from '$lib/labels';
 	import { getBranchesContext } from '$lib/context/branches-context';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { useSidebar } from '$lib/components/ui/sidebar/index.js';
@@ -34,7 +35,6 @@
 		SessionUserState
 	} from '$lib/runes.svelte';
 	import { onboardingStepPath } from '$lib/onboarding';
-	import { t } from '$lib/translation';
 	import { page } from '$app/state';
 	import * as Collapsible from '$lib/components/ui/collapsible';
 	import { cn } from '$lib/utils';
@@ -179,7 +179,7 @@
 								}}
 							>
 								<Undo2 class="size-6" />
-								<span class="truncate">{t.pages.settings}</span>
+								<span class="truncate">{pageLabels.settings}</span>
 							</a>
 						{/snippet}
 					</Sidebar.MenuButton>
@@ -367,11 +367,13 @@
 														<Tooltip.Trigger class="w-full">
 															<a href={item.url} {...props} class={'w-full ' + props.class}>
 																<item.icon />
-																<span>{t.pages[item.id as keyof typeof t.pages] || item.id} </span>
+																<span
+																	>{pageLabels[item.id as keyof typeof pageLabels] || item.id}
+																</span>
 															</a>
 														</Tooltip.Trigger>
 														<Tooltip.Content side="right">
-															<p>{t.pages[item.id as keyof typeof t.pages] || item.id}</p>
+															<p>{pageLabels[item.id as keyof typeof pageLabels] || item.id}</p>
 														</Tooltip.Content>
 													</Tooltip.Root>
 												</Tooltip.Provider>
@@ -395,12 +397,12 @@
 																		{...props}
 																		class={cn(props?.class || '', 'flex justify-between')}
 																	>
-																		<span>{t.pages[key as keyof typeof t.pages] || key}</span>
+																		<span>{pageLabels[key as keyof typeof pageLabels] || key}</span>
 																		<MinusLinear size="16" />
 																	</Sidebar.MenuButton>
 																</Tooltip.Trigger>
 																<Tooltip.Content side="right">
-																	<p>{t.pages[key as keyof typeof t.pages] || key}</p>
+																	<p>{pageLabels[key as keyof typeof pageLabels] || key}</p>
 																</Tooltip.Content>
 															</Tooltip.Root>
 														</Tooltip.Provider>
@@ -426,13 +428,15 @@
 																					>
 																						<item.icon />
 																						<span
-																							>{t.pages[item.id as keyof typeof t.pages] || item.id}
+																							>{pageLabels[item.id as keyof typeof pageLabels] ||
+																								item.id}
 																						</span>
 																					</a>
 																				</Tooltip.Trigger>
 																				<Tooltip.Content side="right">
 																					<p>
-																						{t.pages[item.id as keyof typeof t.pages] || item.id}
+																						{pageLabels[item.id as keyof typeof pageLabels] ||
+																							item.id}
 																					</p>
 																				</Tooltip.Content>
 																			</Tooltip.Root>

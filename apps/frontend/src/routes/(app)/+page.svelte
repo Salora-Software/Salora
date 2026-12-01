@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { bookingStatusLabels } from '$lib/labels';
 	import { getBranchesContext } from '$lib/context/branches-context';
 	import InfoCard from '$lib/components/InfoCard.svelte';
 	import { buttonVariants } from '$lib/components/ui/button';
@@ -11,7 +12,6 @@
 	import * as Popover from '$lib/components/ui/popover/index';
 	import * as Select from '$lib/components/ui/select';
 	import Separator from '$lib/components/ui/separator/separator.svelte';
-	import { language, t } from '$lib/translation.js';
 	import { bookingStatusIcons, bookingStatusColors, type BookingStatus } from '$lib/booking-status';
 	import { cn } from '$lib/utils';
 	import { DateFormatter, getLocalTimeZone, today, type DateValue } from '@internationalized/date';
@@ -454,7 +454,7 @@
 				</div>
 				<!-- Calendar -->
 				<div class="p-0">
-					<RangeCalendar locale={language} bind:value={selectedDatesRange} numberOfMonths={2} />
+					<RangeCalendar locale="nl" bind:value={selectedDatesRange} numberOfMonths={2} />
 				</div>
 			</div>
 		</Popover.Content>
@@ -636,9 +636,7 @@
 													size="14"
 													class={bookingStatusColors[item.status as BookingStatus]}
 												/>
-												{t.database.enums.bookingStatus[
-													item.status as keyof typeof t.database.enums.bookingStatus
-												]}
+												{bookingStatusLabels[item.status as keyof typeof bookingStatusLabels]}
 											{/if}
 										</span>
 									</Select.Trigger>
@@ -651,9 +649,7 @@
 														size="14"
 														class={bookingStatusColors[status as BookingStatus]}
 													/>
-													{t.database.enums.bookingStatus[
-														status as keyof typeof t.database.enums.bookingStatus
-													]}
+													{bookingStatusLabels[status as keyof typeof bookingStatusLabels]}
 												</span>
 											</Select.Item>
 										{/each}

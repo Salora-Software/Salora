@@ -2,7 +2,7 @@ import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { orpcCustomJsonSerializers, type ORPCClient } from '@salora/shared-types';
 import { toast } from 'svelte-sonner';
-import { t } from './translation';
+import { errors } from './error-messages';
 import { isAbortError } from './is-abort-error';
 import { createTanstackQueryUtils } from '@orpc/tanstack-query';
 import { browser } from '$app/environment';
@@ -16,16 +16,16 @@ const handleOrpcError = (err: any) => {
 			// Zod error issues wrapper maybe?
 			for (const issue of err.data.issues) {
 				// @ts-ignore
-				toast.error(t.errors[issue.message as keyof typeof t.errors] || t.errors.default);
+				toast.error(errors[issue.message as keyof typeof errors] || errors.default);
 			}
 		} else if (err?.message) {
-			let errors: { message: keyof typeof t.errors; code: keyof typeof t.errors }[];
+			let parsedErrors: { message: keyof typeof errors; code: keyof typeof errors }[];
 			try {
-				errors = JSON.parse(err.message);
-				if (Array.isArray(errors)) {
-					for (let error of errors) {
+				parsedErrors = JSON.parse(err.message);
+				if (Array.isArray(parsedErrors)) {
+					for (let error of parsedErrors) {
 						// @ts-ignore
-						toast.error(t.errors[error.message] || t.errors[error.code] || t.errors.default);
+						toast.error(errors[error.message] || errors[error.code] || errors.default);
 					}
 					return;
 				}
@@ -33,12 +33,12 @@ const handleOrpcError = (err: any) => {
 				// Ignore parse error
 			}
 			// @ts-ignore
-			toast.error(t.errors[err.message as keyof typeof t.errors] || t.errors.default);
+			toast.error(errors[err.message as keyof typeof errors] || errors.default);
 		} else {
-			toast.error(t.errors.default);
+			toast.error(errors.default);
 		}
 	} catch (e) {
-		toast.error(t.errors.default);
+		toast.error(errors.default);
 	}
 };
 

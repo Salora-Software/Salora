@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageLabels } from '$lib/labels';
 	import AppSidebar from '$lib/components/AppSidebar.svelte';
 	import Separator from '$lib/components/ui/separator/separator.svelte';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
@@ -8,7 +9,6 @@
 	let { children, data } = $props();
 
 	let breadcrumbPath = $derived(() => ['dashboard', ...page.url.pathname.split('/').slice(2)]);
-	import { t } from '$lib/translation.js';
 	import DarkToggle from '$lib/components/DarkToggle.svelte';
 	import NotificationComponent from '$lib/components/NotificationComponent.svelte';
 	import { cn } from '$lib/utils';
@@ -44,14 +44,14 @@
 								{#if item !== breadcrumbPath()[breadcrumbPath().length - 1]}
 									<Breadcrumb.Item>
 										<Breadcrumb.Link href={i >= 1 ? '/' + item : '/'}>
-											{t.pages[item as keyof typeof t.pages] || item}</Breadcrumb.Link
+											{pageLabels[item as keyof typeof pageLabels] || item}</Breadcrumb.Link
 										>
 									</Breadcrumb.Item>
 									<Breadcrumb.Separator />
 								{:else}
 									<Breadcrumb.Item>
 										<Breadcrumb.Page
-											>{t.pages[item as keyof typeof t.pages] || item}</Breadcrumb.Page
+											>{pageLabels[item as keyof typeof pageLabels] || item}</Breadcrumb.Page
 										>
 									</Breadcrumb.Item>
 								{/if}

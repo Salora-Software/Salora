@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { bookingStatusLabels } from '$lib/labels';
 	import type { Snippet } from 'svelte';
 	import { DateTime } from 'luxon';
 	import * as Popover from '$lib/components/ui/popover';
@@ -16,7 +17,6 @@
 	import CircleCheck from '@solar-icons/svelte/linear/check-circle';
 	import Loader from '@solar-icons/svelte/linear/loader';
 	import { bookingStatusIcons, bookingStatusColors, type BookingStatus } from '$lib/booking-status';
-	import { t } from '$lib/translation';
 	import { cn } from '$lib/utils';
 	import type { MemberType, ServiceType } from '$lib/trpc';
 	import type { BookingEditData, CalendarEvent, SelectionAnchor } from './types';
@@ -187,7 +187,7 @@
 	const selectedService = $derived(services.find((service) => service.id === editData.serviceId));
 	const selectedMember = $derived(members.find((member) => member.id === editData.memberId));
 	const statusLabel = $derived(
-		editData.status ? t.database.enums.bookingStatus[editData.status] : 'Status toevoegen...'
+		editData.status ? bookingStatusLabels[editData.status] : 'Status toevoegen...'
 	);
 </script>
 
@@ -276,7 +276,7 @@
 											<span class="truncate text-xs">{statusLabel}</span>
 										</Select.Trigger>
 										<Select.Content>
-											{#each Object.keys(t.database.enums.bookingStatus) as status}
+											{#each Object.keys(bookingStatusLabels) as status}
 												{@const StatusIcon = bookingStatusIcons[status as BookingStatus]}
 												<Select.Item value={status}>
 													<span class="inline-flex items-center gap-2">
@@ -284,9 +284,7 @@
 															size={15}
 															class={bookingStatusColors[status as BookingStatus]}
 														/>
-														{t.database.enums.bookingStatus[
-															status as keyof typeof t.database.enums.bookingStatus
-														]}
+														{bookingStatusLabels[status as keyof typeof bookingStatusLabels]}
 													</span>
 												</Select.Item>
 											{/each}

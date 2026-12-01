@@ -1,7 +1,6 @@
 import { form, getRequestEvent } from '$app/server';
 import { invalid, redirect } from '@sveltejs/kit';
 import { loginSchema, registerSchema } from '$lib/auth-schema';
-import { t } from '$lib/translation';
 
 type AuthError = { code?: string; message?: string };
 
@@ -53,8 +52,21 @@ async function readAuthError(response: Response): Promise<AuthError> {
 }
 
 function authErrorMessage(status: number, { code, message }: AuthError): string {
-	const errors = t.errors as Record<string, string>;
-	if (status === 429) return errors.too_many_requests;
+	if (status === 429) return 'Ho! Je gaat te snel! Wacht even voordat je het opnieuw probeert.';
+
+	const errors: Record<string, string> = {
+		default: 'Er is iets fout gegaan. Probeer het later opnieuw.',
+		USER_NOT_FOUND: 'Gebruiker niet gevonden',
+		credentials: 'De e-mail of het wachtwoord is fout',
+		INVALID_EMAIL: 'Ongeldig e-mailadres',
+		INVALID_EMAIL_OR_PASSWORD: 'Het e-mailadres of wachtwoord is onjuist',
+		USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
+			'Er bestaat al een account met dit e-mailadres. Log in of gebruik een ander e-mailadres.',
+		EMAIL_NOT_VERIFIED: 'Je e-mailadres is nog niet geverifieerd. Controleer je inbox.',
+		PASSWORD_TOO_SHORT: 'Je wachtwoord moet minimaal 8 tekens bevatten',
+		'Invalid email': 'Ongeldig e-mailadres'
+	};
+
 	if (code && errors[code]) return errors[code];
 	return message || errors.default;
 }

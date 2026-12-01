@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageLabels } from '$lib/labels';
 	import { getBranchesContext } from '$lib/context/branches-context';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import ArrowLeft from '@solar-icons/svelte/linear/arrow-left';
@@ -14,7 +15,6 @@
 	import TooltipContent from '$lib/components/ui/tooltip/tooltip-content.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { getErrorMessage, t } from '$lib/translation.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { trpcQuery } from '$lib/trpc';
 	import EditCustomerModal from '$lib/components/EditCustomerModal.svelte';
@@ -263,7 +263,7 @@
 				)}
 				onclick={() => goto(`/customers/${page.params.id}/${tab}`)}
 			>
-				{t.pages[tab as keyof typeof t.pages]}
+				{pageLabels[tab as keyof typeof pageLabels]}
 			</button>
 		{/each}
 	</div>

@@ -23,7 +23,6 @@
 	import { cn } from '$lib/utils';
 	import { DateFormatter, getLocalTimeZone, today, type DateValue } from '@internationalized/date';
 	import type { DateRange } from 'bits-ui';
-	import { language } from '$lib/translation.js';
 
 	const { data } = $props();
 
@@ -313,7 +312,7 @@
 					</div>
 					<!-- Calendar -->
 					<div class="p-0">
-						<RangeCalendar locale={language} bind:value={selectedDatesRange} numberOfMonths={2} />
+						<RangeCalendar locale="nl" bind:value={selectedDatesRange} numberOfMonths={2} />
 					</div>
 				</div>
 			</Popover.Content>

@@ -9,7 +9,6 @@
 	import { cn } from '$lib/utils.js';
 	import { toast } from 'svelte-sonner';
 	import * as Avatar from '$lib/components/ui/avatar/';
-	import { language } from '$lib/translation';
 	import BookingSidebar from './BookingSidebar.svelte';
 	import AppointmentStep from './steps/AppointmentStep.svelte';
 	import ContactStep from './steps/ContactStep.svelte';
@@ -384,7 +383,7 @@
 								<Calendar
 									type="single"
 									{isDateDisabled}
-									locale={language}
+									locale={'nl'}
 									notAvailable={!occupancyData?.days.some((d) => d.available)}
 									minValue={minSelectableDate}
 									maxValue={maxSelectableDate}
@@ -452,7 +451,7 @@
 										{DateTime.fromJSDate(
 											bookingState.date.calendarValue.toDate(branch?.timeZone || 'utc')
 										)
-											.setLocale(language)
+											.setLocale('nl')
 											.toFormat('cccc, dd MMMM yyyy')}
 									</h3>
 									<div class="mb-2 grid grid-cols-2 gap-2">

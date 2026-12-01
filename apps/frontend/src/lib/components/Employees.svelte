@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { roleLabels } from '$lib/labels';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { t } from '$lib/translation';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import Ellipsis from '@solar-icons/svelte/linear/menu-dots';
 	import Plus from '@solar-icons/svelte/linear/add';
@@ -467,7 +467,7 @@
 								class="text-gray-black h-6.25"
 								style={`background-color: ${colorMapping[employee.role as keyof typeof colorMapping]}`}
 							>
-								{t.roles[employee.role as keyof typeof t.roles] || employee.role}
+								{roleLabels[employee.role as keyof typeof roleLabels] || employee.role}
 							</Badge>
 							{#if employee.invitationStatus !== 'ACTIVE' && employee.invitationStatus !== 'ACCEPTED'}
 								<Badge
@@ -554,14 +554,15 @@
 								<Select.Trigger class={'w-full'}>
 									<div class="flex flex-wrap gap-2">
 										<h2>
-											{t.roles[values.role.value as keyof typeof t.roles] || 'Selecteer een rol'}
+											{roleLabels[values.role.value as keyof typeof roleLabels] ||
+												'Selecteer een rol'}
 										</h2>
 									</div>
 								</Select.Trigger>
 								<Select.Content>
 									{#each values.role.options as option}
 										<Select.Item value={option}>
-											{t.roles[option as keyof typeof t.roles]}
+											{roleLabels[option as keyof typeof roleLabels]}
 										</Select.Item>
 									{/each}
 								</Select.Content>

@@ -9,7 +9,6 @@
 	import ChevronLeft from '@solar-icons/svelte/linear/alt-arrow-left';
 	import ChevronRight from '@solar-icons/svelte/linear/alt-arrow-right';
 	import Plus from '@solar-icons/svelte/linear/add';
-	import { language, t } from '$lib/translation';
 	import { cn } from '$lib/utils';
 	import { weekBounds } from './time';
 	import type { CalendarView } from './types';
@@ -44,7 +43,7 @@
 	let calendarDate = $state<DateValue | undefined>(undefined);
 
 	const selectedDT = $derived(
-		DateTime.fromJSDate(selectedDate.toDate(timezone)).setZone(timezone).setLocale(language)
+		DateTime.fromJSDate(selectedDate.toDate(timezone)).setZone(timezone).setLocale('nl')
 	);
 
 	const formattedDate = $derived(
@@ -80,7 +79,7 @@
 				<span class="truncate">{formattedDate}</span>
 			</Popover.Trigger>
 			<Popover.Content class="w-auto p-0" align="start" side="right">
-				<Calendar locale={language} type="single" bind:value={calendarDate} />
+				<Calendar locale="nl" type="single" bind:value={calendarDate} />
 			</Popover.Content>
 		</Popover.Root>
 
@@ -99,7 +98,7 @@
 				disabled={isToday}
 				onclick={onToday}
 			>
-				{t.dateRange.today}
+				Vandaag
 			</button>
 			<button
 				type="button"

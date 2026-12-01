@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { BookingValues } from '$lib/booking-utils.js';
-	import { language } from '$lib/translation';
 	import { DateTime } from 'luxon';
 
 	interface Props {
@@ -35,7 +34,7 @@
 			<p class="widget-content-text">
 				{bookingState.date.calendarValue
 					? DateTime.fromJSDate(bookingState.date.calendarValue.toDate(branch?.timeZone || 'utc'))
-							.setLocale(language)
+							.setLocale('nl')
 							.toFormat('DDDD')
 					: ''}
 			</p>
@@ -49,7 +48,7 @@
 				bookingState.date.timeValue.start &&
 				'end' in bookingState.date.timeValue &&
 				bookingState.date.timeValue.end
-					? `${bookingState.date.timeValue.start.setLocale(language).toFormat('HH:mm')} - ${bookingState.date.timeValue.end.setLocale(language).toFormat('HH:mm')}`
+					? `${bookingState.date.timeValue.start.setLocale('nl').toFormat('HH:mm')} - ${bookingState.date.timeValue.end.setLocale('nl').toFormat('HH:mm')}`
 					: ''}
 			</p>
 		</div>

@@ -499,10 +499,10 @@
 		onViewChange={changeView}
 	/>
 
-	<div class="relative flex min-h-0 flex-1 flex-col">
+	<div class="relative grid min-h-0 flex-1 flex-col">
 		{#if view === 'day'}
 			<WeekStrip days={weekStripDays} onSelect={pickDate} />
-			<div class="min-h-0 flex-1">
+			<div class="min-h-0 min-w-0 flex-1">
 				{#key activeBranch?.id}
 					<ResourceCalendar
 						events={dayEvents}
@@ -525,7 +525,7 @@
 				{/key}
 			</div>
 		{:else}
-			<div class="min-h-0 flex-1">
+			<div class="min-h-0 min-w-0 flex-1">
 				{#key activeBranch?.id}
 					<WeekCalendar
 						days={weekColumns}

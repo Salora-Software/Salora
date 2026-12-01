@@ -40,8 +40,8 @@
 	import { cn } from '$lib/utils';
 	import { env } from '$env/dynamic/public';
 	import Rocket from '@solar-icons/svelte/bold-duotone/rocket';
-	import Sparkles from '@solar-icons/svelte/bold-duotone/sparkles';
 	let accountSettings = $state(false);
+	let upgradeOpen = $state(false);
 	let {
 		open = $bindable(false),
 		data
@@ -356,36 +356,56 @@
 									{@const isSpecial = 'special' in item && Boolean(item.special)}
 									{#if isSpecial}
 										<Sidebar.MenuItem>
-											<a
-												href={item.url}
-												class="bg-secondary hover:bg-sidebar-accent border-border relative mb-2 flex flex-col justify-between gap-1 rounded-md border px-2 py-1.5 transition-colors group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:min-h-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
+											<Collapsible.Root
+												bind:open={upgradeOpen}
+												class="group/upgrade bg-primary/5 border-primary/20 rounded-md border group-data-[collapsible=icon]:size-8!"
+												onmouseenter={() => (upgradeOpen = true)}
+												onmouseleave={() => (upgradeOpen = false)}
 											>
-												<span
-													class="bg-foreground/5 pointer-events-none absolute -top-5 -right-5 size-14 rounded-full blur-xl group-data-[collapsible=icon]:hidden"
-												></span>
-												<Sparkles
-													class="absolute -top-2.5 -right-2 size-4 group-data-[collapsible=icon]:hidden"
-												/>
-												<div
-													class="flex items-center gap-1 group-data-[collapsible=icon]:justify-center"
-												>
-													<item.icon class="size-5 shrink-0" />
-													<span class="text-sm font-semibold group-data-[collapsible=icon]:hidden">
-														Kies je pakket
-													</span>
-												</div>
-												<div class="space-y-0.5 group-data-[collapsible=icon]:hidden">
-													<p class="text-muted-foreground text-xs leading-tight">
-														Kies een pakket om je afspraken en gegevens te behouden en Salora te
-														blijven gebruiken.
-													</p>
-													<p class="text-foreground -mt-2 text-right text-xs font-semibold">
-														{trialDaysLeft > 0
-															? `Nog ${trialDaysLeft} dagen`
-															: 'Proefperiode verlopen'}
-													</p>
-												</div>
-											</a>
+												<Collapsible.Trigger>
+													{#snippet child({ props })}
+														<Sidebar.MenuButton
+															{...props}
+															class={cn(
+																props?.class || '',
+																'hover:bg-primary/5 text-foreground bg-transparent'
+															)}
+														>
+															<item.icon
+																color="var(--primary)"
+																secondaryColor="color-mix(in oklab, var(--primary) 70%, var(--background))"
+																class="size-4 shrink-0"
+															/>
+															<span
+																class="text-sm font-semibold group-data-[collapsible=icon]:hidden"
+															>
+																Kies je pakket
+															</span>
+														</Sidebar.MenuButton>
+													{/snippet}
+												</Collapsible.Trigger>
+												<Collapsible.Content forceMount>
+													<div
+														class="grid transition-[grid-template-rows,opacity] duration-200 ease-out group-data-[collapsible=icon]:hidden {upgradeOpen
+															? 'grid-rows-[1fr] opacity-100'
+															: 'grid-rows-[0fr] opacity-0'}"
+													>
+														<div class="overflow-hidden">
+															<a href={item.url} class="block px-2 pb-1.5">
+																<p class="text-foreground/70 text-xs leading-tight">
+																	Kies een pakket om je afspraken en gegevens te behouden en Salora
+																	te blijven gebruiken.
+																</p>
+																<p class="text-foreground -mt-2.5 text-right text-xs font-semibold">
+																	{trialDaysLeft > 0
+																		? `Nog ${trialDaysLeft} dagen`
+																		: 'Proefperiode verlopen'}
+																</p>
+															</a>
+														</div>
+													</div>
+												</Collapsible.Content>
+											</Collapsible.Root>
 										</Sidebar.MenuItem>
 									{:else}
 										<Sidebar.MenuItem

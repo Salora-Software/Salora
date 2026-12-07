@@ -151,13 +151,25 @@
 		dateStyle: 'long'
 	});
 
-	// Chart visibility state
-	let chartVisibility = $state({
-		bookings: true,
-		revenue: true,
-		customers: true,
-		newCustomers: true
-	});
+	// Chart metric selection. Multiple series may be selected and overlaid.
+	type ChartMetric = 'bookings' | 'revenue' | 'customers' | 'newCustomers';
+	let selectedMetrics = $state<ChartMetric[]>(['bookings', 'revenue', 'customers', 'newCustomers']);
+	let hoveredMetric = $state<ChartMetric | null>(null);
+	const metricOptions = [
+		{ key: 'bookings', label: 'Afspraken', color: '#3b82f6' },
+		{ key: 'revenue', label: 'Omzet', color: '#22c55e' },
+		{ key: 'customers', label: 'Klanten', color: '#f97316' },
+		{ key: 'newCustomers', label: 'Nieuwe klanten', color: '#a855f7' }
+	] as const;
+
+	function toggleMetric(metric: ChartMetric) {
+		if (selectedMetrics.includes(metric)) {
+			if (selectedMetrics.length === 1) return;
+			selectedMetrics = selectedMetrics.filter((item) => item !== metric);
+		} else {
+			selectedMetrics = [...selectedMetrics, metric];
+		}
+	}
 
 	const statusTypes = ['CONFIRMED', 'PENDING', 'CANCELLED', 'COMPLETED'];
 
@@ -197,7 +209,7 @@
 			name: 'Afspraken',
 			title:
 				stats?.appointments?.current !== undefined ? String(stats.appointments.current) : '+00',
-			description: `${stats?.appointments?.change !== undefined ? (stats.appointments.change >= 0 ? '+' : '') + String(stats.appointments.change) : '+00'}% meer dan vorige maand`,
+			description: `${stats?.appointments?.change !== undefined ? (stats.appointments.change >= 0 ? '+' : '') + String(stats.appointments.change) : '+00'}% t.o.v. vorige periode`,
 			icon: CalendarDays,
 			trend:
 				stats?.appointments?.change !== undefined ? Number(stats.appointments.change) : undefined
@@ -208,14 +220,14 @@
 				stats?.revenue?.current !== undefined
 					? `€ ${Number(stats.revenue.current).toLocaleString('nl-NL')}`
 					: '€ 0.000',
-			description: `${stats?.revenue?.change !== undefined ? (stats?.revenue.change >= 0 ? '+' : '') + String(stats?.revenue.change) : '+00'}% meer dan vorige maand`,
+			description: `${stats?.revenue?.change !== undefined ? (stats?.revenue.change >= 0 ? '+' : '') + String(stats?.revenue.change) : '+00'}% t.o.v. vorige periode`,
 			icon: DollarSign,
 			trend: stats?.revenue?.change !== undefined ? Number(stats.revenue.change) : undefined
 		},
 		{
 			name: 'Klanten',
 			title: stats?.customers?.current !== undefined ? String(stats?.customers.current) : '+00',
-			description: `${stats?.customers?.change !== undefined ? (stats?.customers.change >= 0 ? '+' : '') + String(stats?.customers.change) : '+00'}% meer dan vorige maand`,
+			description: `${stats?.customers?.change !== undefined ? (stats?.customers.change >= 0 ? '+' : '') + String(stats?.customers.change) : '+00'}% t.o.v. vorige periode`,
 			icon: UsersRound,
 			trend: stats?.customers?.change !== undefined ? Number(stats.customers.change) : undefined
 		},
@@ -223,7 +235,7 @@
 			name: 'Nieuwe Klanten',
 			title:
 				stats?.newCustomers?.current !== undefined ? String(stats?.newCustomers.current) : '+00',
-			description: `${stats?.newCustomers?.change !== undefined ? (stats?.newCustomers.change >= 0 ? '+' : '') + String(stats?.newCustomers.change) : '+00'}% meer dan vorige maand`,
+			description: `${stats?.newCustomers?.change !== undefined ? (stats?.newCustomers.change >= 0 ? '+' : '') + String(stats?.newCustomers.change) : '+00'}% t.o.v. vorige periode`,
 			icon: UserRoundPlus,
 			trend:
 				stats?.newCustomers?.change !== undefined ? Number(stats.newCustomers.change) : undefined
@@ -231,7 +243,6 @@
 	]);
 
 	const chart = $derived(dashboardStatsQuery.data?.chartData);
-	let chartData = $derived(chart?.points ?? []);
 
 	let pieChartData = $derived([
 		{
@@ -474,7 +485,7 @@
 		{:else}
 			<p class="text-muted-foreground mt-2">
 				je hebt {dashboardStatsQuery.data?.stats.appointments.current} afspraken en
-				{dashboardStatsQuery.data?.stats.customers.current} klanten deze maand.
+				{dashboardStatsQuery.data?.stats.customers.current} klanten in de geselecteerde periode.
 				{#if selectedDates.start && selectedDates.end}
 					({df.format(selectedDates.start.toDate(getLocalTimeZone()))} - {df.format(
 						selectedDates.end.toDate(getLocalTimeZone())
@@ -536,16 +547,47 @@
 
 <div class="grid grid-cols-3 gap-4">
 	<div class="col-span-3 h-full lg:col-span-2">
-		<Card.Root class="mt-4 h-full overflow-hidden">
-			<Card.Header class="flex flex-row items-center justify-between">
+		<Card.Root class="mt-4 overflow-hidden">
+			<Card.Header class="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
 				<Card.Title>Grafieken</Card.Title>
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+					{#each metricOptions as option}
+						{@const isActive = selectedMetrics.includes(option.key)}
+						{@const isHighlighted = isActive || hoveredMetric === option.key}
+						<button
+							type="button"
+							aria-pressed={isActive}
+							class={cn(
+								'flex cursor-pointer items-center gap-1.5 transition-opacity',
+								isHighlighted
+									? 'text-foreground opacity-100'
+									: 'text-muted-foreground opacity-50 hover:opacity-80'
+							)}
+							onclick={() => toggleMetric(option.key)}
+							onmouseenter={() => (hoveredMetric = option.key)}
+							onmouseleave={() => (hoveredMetric = null)}
+							onfocus={() => (hoveredMetric = option.key)}
+							onblur={() => (hoveredMetric = null)}
+						>
+							<span
+								class="h-0.5 w-4 rounded-full"
+								style={`background-color: ${isHighlighted ? option.color : 'currentColor'}`}
+							></span>
+							{option.label}
+						</button>
+					{/each}
+				</div>
 			</Card.Header>
-			<Card.Content class="flex h-full items-center justify-center px-2 pt-0 pb-8">
+			<Card.Content class="px-2 pt-0 pb-4">
 				<div class="w-full">
-					{#if !dashboardStatsQuery.isSuccess || !DashboardChart}
-						<Skeleton class="h-[350px] w-full" />
+					{#if !dashboardStatsQuery.isSuccess || !DashboardChart || !chart}
+						<Skeleton class="h-72 w-full sm:h-80" />
 					{:else}
-						<DashboardChart {chartData} {chartVisibility} />
+						<DashboardChart
+							data={chart}
+							metrics={selectedMetrics}
+							timeZone={dashboardStatsQuery.data?.timeZone}
+						/>
 					{/if}
 				</div>
 			</Card.Content>

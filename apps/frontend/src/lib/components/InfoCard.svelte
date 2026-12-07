@@ -2,6 +2,8 @@
 	import * as Card from '$lib/components/ui/card/index.js';
 	import ArrowUp from '@solar-icons/svelte/linear/alt-arrow-up';
 	import ArrowDown from '@solar-icons/svelte/linear/alt-arrow-down';
+	import type { Component } from 'svelte';
+	import type { IconProps } from '@solar-icons/svelte';
 	let {
 		class: className,
 		name,
@@ -17,7 +19,7 @@
 		title?: string | undefined;
 		description?: string | undefined;
 		loading?: boolean | undefined;
-		icon?: ConstructorOfATypedSvelteComponent | undefined;
+		icon?: Component<IconProps> | undefined;
 		trend?: number | undefined;
 	} = $props();
 
@@ -61,7 +63,7 @@
 							{/if}
 							{trend >= 0 ? '+' : ''}{trend}%
 						</span>
-						<span class="text-muted-foreground">t.o.v. vorige maand</span>
+						<span class="text-muted-foreground">t.o.v. vorige periode</span>
 					</div>
 				{:else}
 					<p class="text-muted-foreground text-sm text-balance">{description}</p>

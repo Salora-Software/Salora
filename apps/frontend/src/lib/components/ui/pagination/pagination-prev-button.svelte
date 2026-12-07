@@ -3,7 +3,6 @@
 	import ChevronLeft from '@solar-icons/svelte/linear/alt-arrow-left';
 	import { buttonVariants } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils.js';
-	import { t } from '$lib/translation';
 
 	let {
 		ref = $bindable(null),
@@ -15,7 +14,7 @@
 
 {#snippet Fallback()}
 	<ChevronLeft class="size-4" />
-	<span>{t.dateRange.previous}</span>
+	<span>Vorige</span>
 {/snippet}
 
 <PaginationPrimitive.PrevButton

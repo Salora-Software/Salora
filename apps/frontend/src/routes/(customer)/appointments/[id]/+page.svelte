@@ -8,7 +8,7 @@
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Separator } from '$lib/components/ui/separator/index';
 	import ChevronLeft from '@solar-icons/svelte/linear/alt-arrow-left';
-	import { language, t, translations } from '$lib/translation';
+	import { errors } from '$lib/error-messages';
 	import { DateTime } from 'luxon';
 	import * as Drawer from '$lib/components/ui/drawer/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -140,11 +140,11 @@
 			<div
 				class="bg-card border-border w-full max-w-md rounded-2xl border p-8 text-center shadow-lg"
 			>
-				<h1 class="text-foreground mb-4 text-2xl font-bold">{t.errors.expired_link_title}</h1>
-				<p class="text-muted-foreground mb-6">{t.errors.expired_link_description}</p>
+				<h1 class="text-foreground mb-4 text-2xl font-bold">{errors.expired_link_title}</h1>
+				<p class="text-muted-foreground mb-6">{errors.expired_link_description}</p>
 				<form class="flex flex-col gap-2" onsubmit={handleSubmit}>
 					<Label class="text-muted-foreground text-sm" for="email"
-						>{t.errors.resend_verification_label}</Label
+						>{errors.resend_verification_label}</Label
 					>
 					<Input
 						id="email"
@@ -160,14 +160,14 @@
 								history.back();
 							}}
 							variant="outline"
-							class="w-full px-6">{t.errors.back_to_home}</Button
+							class="w-full px-6">{errors.back_to_home}</Button
 						>
-						<Button type="submit" class="px-6">{t.errors.resend_verification_button}</Button>
+						<Button type="submit" class="px-6">{errors.resend_verification_button}</Button>
 					</div>
 					{#if resendStatus === 'success'}
-						<div class="text-sm text-green-600">{t.errors.resend_verification_success}</div>
+						<div class="text-sm text-green-600">{errors.resend_verification_success}</div>
 					{:else if resendStatus === 'error'}
-						<div class="text-destructive text-sm">{t.errors.resend_verification_error}</div>
+						<div class="text-destructive text-sm">{errors.resend_verification_error}</div>
 					{/if}
 				</form>
 			</div>
@@ -179,14 +179,14 @@
 				class="bg-card border-border w-full max-w-md rounded-2xl border p-8 text-center shadow-lg"
 			>
 				<h1 class="text-foreground mb-4 text-2xl font-bold">
-					{t.errors.invalid_link_title}
+					{errors.invalid_link_title}
 				</h1>
-				<p class="text-muted-foreground mb-6">{t.errors.invalid_link_description}</p>
+				<p class="text-muted-foreground mb-6">{errors.invalid_link_description}</p>
 				<Button
 					onclick={() => {
 						history.back();
 					}}
-					class="px-6">{t.errors.back_to_home}</Button
+					class="px-6">{errors.back_to_home}</Button
 				>
 			</div>
 		</div>
@@ -197,7 +197,7 @@
 			<Dialog.Root open={cancelDialog.open} onOpenChange={(v) => (cancelDialog.open = v)}>
 				<Dialog.Content class="sm:max-w-106.25">
 					<Dialog.Header>
-						<Dialog.Title>{t.appointments.cancel_title}</Dialog.Title>
+						<Dialog.Title>{'Weet je zeker dat je deze afspraak wilt annuleren?'}</Dialog.Title>
 						<Dialog.Description>
 							{#if !cancelDialog.appt}
 								<!-- Skeleton loader for dialog description -->
@@ -205,10 +205,10 @@
 								<Skeleton class="h-4 w-1/2" />
 							{:else}
 								{(() => {
-									const formats = getFormats(language);
-									const dateStr = cancelDialog.appt.date.setLocale(language).toFormat(formats.date);
-									const timeStr = cancelDialog.appt.date.setLocale(language).toFormat(formats.time);
-									return t.appointments.cancel_desc
+									const formats = getFormats('nl');
+									const dateStr = cancelDialog.appt.date.setLocale('nl').toFormat(formats.date);
+									const timeStr = cancelDialog.appt.date.setLocale('nl').toFormat(formats.time);
+									return 'Deze actie kan niet ongedaan worden gemaakt. Je afspraak bij {company} voor {service} met {staff} op {date} om {time} wordt geannuleerd.'
 										.replace('{company}', branch?.name || '')
 										.replace('{service}', cancelDialog.appt.service)
 										.replace('{staff}', cancelDialog.appt.assigned)
@@ -229,7 +229,7 @@
 								onclick={async () => {
 									if (!cancelDialog.appt || !branch?.id) return;
 									if (cancelDialog.appt.isPast) {
-										cancelDialog.error = t.errors.default;
+										cancelDialog.error = errors.default;
 										return;
 									}
 									cancelDialog.loading = true;
@@ -245,22 +245,22 @@
 												a.id === cancelDialog.appt?.id ? { ...a, status: 'CANCELLED' } : a
 											);
 										}
-										toast.success(t.appointments.canceled, {
-											description: t.appointments.cancel_success
+										toast.success('Geannuleerd', {
+											description: 'Afspraak succesvol geannuleerd.'
 										});
 										cancelDialog.open = false;
 										cancelDialog.appt = null;
 									} catch (e) {
-										cancelDialog.error = t.errors.default;
-										toast.error(t.errors.default, {
-											description: t.appointments.cancel_error
+										cancelDialog.error = errors.default;
+										toast.error(errors.default, {
+											description: 'Kon afspraak niet annuleren.'
 										});
 									} finally {
 										cancelDialog.loading = false;
 									}
 								}}
 							>
-								{cancelDialog.loading ? 'Loading...' : t.appointments.cancel_confirm}
+								{cancelDialog.loading ? 'Loading...' : 'Ja, annuleer afspraak'}
 							</Button>
 							<Dialog.Close>
 								<Button
@@ -268,7 +268,7 @@
 									class="w-full"
 									onclick={() => (cancelDialog.open = false)}
 								>
-									{t.appointments.cancel_dismiss}
+									{'Nee, terug'}
 								</Button>
 							</Dialog.Close>
 						{/if}
@@ -280,21 +280,17 @@
 				<Drawer.Content>
 					<div class="mx-auto w-full max-w-sm">
 						<Drawer.Header>
-							<Drawer.Title>{t.appointments.cancel_title}</Drawer.Title>
+							<Drawer.Title>{'Weet je zeker dat je deze afspraak wilt annuleren?'}</Drawer.Title>
 							<Drawer.Description>
 								{#if !cancelDialog.appt}
 									<Skeleton class="mb-2 h-4 w-3/4" />
 									<Skeleton class="h-4 w-1/2" />
 								{:else}
 									{(() => {
-										const formats = getFormats(language);
-										const dateStr = cancelDialog.appt.date
-											.setLocale(language)
-											.toFormat(formats.date);
-										const timeStr = cancelDialog.appt.date
-											.setLocale(language)
-											.toFormat(formats.time);
-										return t.appointments.cancel_desc
+										const formats = getFormats('nl');
+										const dateStr = cancelDialog.appt.date.setLocale('nl').toFormat(formats.date);
+										const timeStr = cancelDialog.appt.date.setLocale('nl').toFormat(formats.time);
+										return 'Deze actie kan niet ongedaan worden gemaakt. Je afspraak bij {company} voor {service} met {staff} op {date} om {time} wordt geannuleerd.'
 											.replace('{company}', branch?.name || '')
 											.replace('{service}', cancelDialog.appt.service)
 											.replace('{staff}', cancelDialog.appt.assigned)
@@ -315,7 +311,7 @@
 									onclick={async () => {
 										if (!cancelDialog.appt || !branch?.id) return;
 										if (cancelDialog.appt.isPast) {
-											cancelDialog.error = t.errors.default;
+											cancelDialog.error = errors.default;
 											return;
 										}
 										cancelDialog.loading = true;
@@ -340,7 +336,7 @@
 										}
 									}}
 								>
-									{cancelDialog.loading ? 'Loading...' : t.appointments.cancel_confirm}
+									{cancelDialog.loading ? 'Loading...' : 'Ja, annuleer afspraak'}
 								</Button>
 								<Drawer.Close class="w-full">
 									<Button
@@ -348,7 +344,7 @@
 										class="w-full"
 										onclick={() => (cancelDialog.open = false)}
 									>
-										{t.appointments.cancel_dismiss}
+										{'Nee, terug'}
 									</Button>
 								</Drawer.Close>
 							{/if}
@@ -374,7 +370,7 @@
 			>
 				<ChevronLeft class="h-6 w-6" />
 			</Button>
-			<h1 class="text-foreground text-lg font-semibold">{t.appointments.my_appointment}</h1>
+			<h1 class="text-foreground text-lg font-semibold">{'Mijn afspraken'}</h1>
 			<div class="h-6 w-6 p-5"></div>
 		</div>
 
@@ -419,24 +415,24 @@
 					<Tabs.Trigger
 						value="Upcoming"
 						class="text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground flex-1 rounded-xl text-sm font-medium data-[state=active]:shadow"
-						>{t.appointments.upcoming}</Tabs.Trigger
+						>{'Aankomend'}</Tabs.Trigger
 					>
 					<Tabs.Trigger
 						value="COMPLETED"
 						class="text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground flex-1 rounded-xl text-sm font-medium data-[state=active]:shadow"
-						>{t.appointments.completed}</Tabs.Trigger
+						>{'Voltooid'}</Tabs.Trigger
 					>
 					<Tabs.Trigger
 						value="CANCELLED"
 						class="text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground flex-1 rounded-xl text-sm font-medium data-[state=active]:shadow"
-						>{t.appointments.canceled}</Tabs.Trigger
+						>{'Geannuleerd'}</Tabs.Trigger
 					>
 				</Tabs.List>
 				<Tabs.Content value="Upcoming" class="pt-4">
 					<div class="flex flex-col gap-4 lg:items-center lg:gap-6">
 						{#if appointments.filter((a) => a.status !== 'COMPLETED' && a.status !== 'CANCELLED').length === 0}
 							<div class="text-muted-foreground flex flex-col gap-4 text-center">
-								{t.appointments.no_upcoming}
+								{'Geen aankomende afspraken.'}
 							</div>
 						{:else}
 							{#each appointments.filter((a) => a.status !== 'COMPLETED' && a.status !== 'CANCELLED') as appt}
@@ -458,13 +454,13 @@
 											</div>
 											<div class="text-muted-foreground mt-1 text-xs">
 												{(() => {
-													const formats = getFormats(language);
-													const start = appt.date.setLocale(language).toFormat(formats.time);
+													const formats = getFormats('nl');
+													const start = appt.date.setLocale('nl').toFormat(formats.time);
 													const end = appt.date
 														.plus({ minutes: appt.duration })
-														.setLocale(language)
+														.setLocale('nl')
 														.toFormat(formats.time);
-													const dateStr = appt.date.setLocale(language).toFormat(formats.date);
+													const dateStr = appt.date.setLocale('nl').toFormat(formats.date);
 													return `${start} - ${end} | ${dateStr}`;
 												})()}
 											</div>
@@ -475,7 +471,7 @@
 										<a
 											href={branch?.website + '?book' || '#'}
 											class="bg-muted text-muted-foreground border-border hover:bg-accent cursor-pointer rounded-lg border py-2 text-center text-sm font-medium transition"
-											>{t.appointments.book_again}</a
+											>{'Opnieuw boeken'}</a
 										>
 										<Button
 											variant="destructive"
@@ -488,7 +484,7 @@
 												}
 											}}
 										>
-											{appt.isPast ? 'Voltooid' : t.appointments.cancel}
+											{appt.isPast ? 'Voltooid' : 'Annuleren'}
 										</Button>
 									</div>
 								</div>
@@ -500,7 +496,7 @@
 					<div class="flex flex-col gap-4 lg:items-center lg:gap-6">
 						{#if appointments.filter((a) => a.status === 'COMPLETED').length === 0}
 							<div class="text-muted-foreground flex flex-col gap-4 text-center">
-								{t.appointments.no_finished}
+								{'Geen voltooide afspraken.'}
 							</div>
 						{:else}
 							{#each appointments.filter((a) => a.status === 'COMPLETED') as appt}
@@ -519,7 +515,7 @@
 												{#if appt.status === 'COMPLETED'}
 													<span
 														class="ml-1 rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-500 dark:bg-green-900 dark:text-green-200"
-														>{t.appointments.completed}</span
+														>{'Voltooid'}</span
 													>
 												{/if}
 											</div>
@@ -528,13 +524,13 @@
 											</div>
 											<div class="text-muted-foreground mt-1 text-xs">
 												{(() => {
-													const formats = getFormats(language);
-													const start = appt.date.setLocale(language).toFormat(formats.time);
+													const formats = getFormats('nl');
+													const start = appt.date.setLocale('nl').toFormat(formats.time);
 													const end = appt.date
 														.plus({ minutes: appt.duration })
-														.setLocale(language)
+														.setLocale('nl')
 														.toFormat(formats.time);
-													const dateStr = appt.date.setLocale(language).toFormat(formats.date);
+													const dateStr = appt.date.setLocale('nl').toFormat(formats.date);
 													return `${start} - ${end} | ${dateStr}`;
 												})()}
 											</div>
@@ -545,12 +541,12 @@
 										<a
 											href={branch?.website + '?book' || '#'}
 											class="bg-muted text-muted-foreground border-border hover:bg-accent cursor-pointer rounded-lg border py-2 text-center text-sm font-medium transition"
-											>{t.appointments.book_again}</a
+											>{'Opnieuw boeken'}</a
 										>
 										<Button
 											variant="default"
 											class="bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg py-2"
-											disabled={!appt.canReview}>{t.appointments.leave_review}</Button
+											disabled={!appt.canReview}>{'Laat review achter'}</Button
 										>
 									</div>
 								</div>
@@ -562,7 +558,7 @@
 					<div class="flex flex-col gap-4 lg:items-center lg:gap-6">
 						{#if appointments.filter((a) => a.status === 'CANCELLED').length === 0}
 							<div class="text-muted-foreground flex flex-col gap-4 text-center">
-								{t.appointments.no_canceled}
+								{'Geen geannuleerde afspraken.'}
 							</div>
 						{:else}
 							{#each appointments.filter((a) => a.status === 'CANCELLED') as appt}
@@ -581,7 +577,7 @@
 												{#if appt.status === 'CANCELLED'}
 													<span
 														class="ml-1 rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-500 dark:bg-red-900 dark:text-red-200"
-														>{t.appointments.canceled}</span
+														>{'Geannuleerd'}</span
 													>
 												{/if}
 											</div>
@@ -590,13 +586,13 @@
 											</div>
 											<div class="text-muted-foreground mt-1 text-xs">
 												{(() => {
-													const formats = getFormats(language);
-													const start = appt.date.setLocale(language).toFormat(formats.time);
+													const formats = getFormats('nl');
+													const start = appt.date.setLocale('nl').toFormat(formats.time);
 													const end = appt.date
 														.plus({ minutes: appt.duration })
-														.setLocale(language)
+														.setLocale('nl')
 														.toFormat(formats.time);
-													const dateStr = appt.date.setLocale(language).toFormat(formats.date);
+													const dateStr = appt.date.setLocale('nl').toFormat(formats.date);
 													return `${start} - ${end} | ${dateStr}`;
 												})()}
 											</div>
@@ -607,7 +603,7 @@
 										<a
 											href={branch?.website + '?book' || '#'}
 											class="bg-muted text-muted-foreground border-border hover:bg-accent cursor-pointer rounded-lg border py-2 text-center text-sm font-medium transition"
-											>{t.appointments.book_again}</a
+											>{'Opnieuw boeken'}</a
 										>
 									</div>
 								</div>

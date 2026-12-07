@@ -5,7 +5,6 @@
 	import { env } from '$env/dynamic/public';
 	import * as Avatar from '$lib/components/ui/avatar';
 	import { cn } from '$lib/utils';
-	import { t } from '$lib/translation';
 	import type { MemberType, ServiceType } from '$lib/trpc';
 	import BookingCard from './BookingCard.svelte';
 	import BookingEditPopover from './BookingEditPopover.svelte';
@@ -125,19 +124,13 @@
 		const statusMinutes = resource.statusMinutes;
 		const parts: string[] = [];
 		if (statusMinutes.PENDING) {
-			parts.push(
-				`${t.database.enums.bookingStatus.PENDING} ${formatBookedDuration(statusMinutes.PENDING)}`
-			);
+			parts.push(`${'In afwachting'} ${formatBookedDuration(statusMinutes.PENDING)}`);
 		}
 		if (statusMinutes.CONFIRMED) {
-			parts.push(
-				`${t.database.enums.bookingStatus.CONFIRMED} ${formatBookedDuration(statusMinutes.CONFIRMED)}`
-			);
+			parts.push(`${'Bevestigd'} ${formatBookedDuration(statusMinutes.CONFIRMED)}`);
 		}
 		if (statusMinutes.COMPLETED) {
-			parts.push(
-				`${t.database.enums.bookingStatus.COMPLETED} ${formatBookedDuration(statusMinutes.COMPLETED)}`
-			);
+			parts.push(`${'Voltooid'} ${formatBookedDuration(statusMinutes.COMPLETED)}`);
 		}
 		return parts.join(' · ');
 	}

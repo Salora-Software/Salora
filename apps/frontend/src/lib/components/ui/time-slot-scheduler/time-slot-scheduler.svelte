@@ -1,10 +1,10 @@
 <script lang="ts">
+	import { dayLabels } from '$lib/labels';
 	import { Input } from '$lib/components/ui/input/index';
 	import * as Select from '$lib/components/ui/select/index';
 	import { Button } from '$lib/components/ui/button/index';
 	import Plus from '@solar-icons/svelte/linear/add';
 	import Trash2 from '@solar-icons/svelte/linear/trash-bin-minimalistic';
-	import { t } from '$lib/translation';
 
 	export type TimeSlot = {
 		id?: string;
@@ -65,11 +65,11 @@
 				<div class="col-span-4">
 					<Select.Root type="single" bind:value={schedule.day as unknown as string}>
 						<Select.Trigger class="h-10 w-full border-neutral-200 bg-white">
-							{t.days[schedule.day as keyof typeof t.days] ?? 'Kies dag'}
+							{dayLabels[schedule.day as keyof typeof dayLabels] ?? 'Kies dag'}
 						</Select.Trigger>
 						<Select.Content>
 							{#each [1, 2, 3, 4, 5, 6, 7] as day}
-								<Select.Item value={String(day)}>{t.days[day]}</Select.Item>
+								<Select.Item value={String(day)}>{dayLabels[day]}</Select.Item>
 							{/each}
 						</Select.Content>
 					</Select.Root>

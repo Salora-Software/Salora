@@ -19,7 +19,6 @@
 		type BookingEditData
 	} from '$lib/components/calendar';
 	import { trpcQuery } from '$lib/trpc.js';
-	import { language } from '$lib/translation.js';
 	import type { BookingStatus } from '$lib/booking-status';
 	import LoaderCircle from '@solar-icons/svelte/linear/loader';
 	import { DateTime } from 'luxon';
@@ -260,7 +259,7 @@
 				date: fromDate(dt.toJSDate(), timezone),
 				dayStart: bounds.start,
 				dayEnd: bounds.end,
-				weekdayShort: dt.setLocale(language).toFormat('ccc'),
+				weekdayShort: dt.setLocale('nl').toFormat('ccc'),
 				dayNumber: dt.day,
 				bookedMinutes: booked,
 				availableMinutes: available,
@@ -500,10 +499,10 @@
 		onViewChange={changeView}
 	/>
 
-	<div class="relative flex min-h-0 flex-1 flex-col">
+	<div class="relative grid min-h-0 flex-1 flex-col">
 		{#if view === 'day'}
 			<WeekStrip days={weekStripDays} onSelect={pickDate} />
-			<div class="min-h-0 flex-1">
+			<div class="min-h-0 min-w-0 flex-1">
 				{#key activeBranch?.id}
 					<ResourceCalendar
 						events={dayEvents}
@@ -526,7 +525,7 @@
 				{/key}
 			</div>
 		{:else}
-			<div class="min-h-0 flex-1">
+			<div class="min-h-0 min-w-0 flex-1">
 				{#key activeBranch?.id}
 					<WeekCalendar
 						days={weekColumns}

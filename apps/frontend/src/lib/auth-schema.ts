@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { t } from './translation';
 
 // `_password` starts with an underscore so Better Auth / SvelteKit never
 // sends the submitted password back to the client (e.g. when re-rendering
@@ -8,19 +7,19 @@ const email = z
 	.string()
 	.trim()
 	.toLowerCase()
-	.min(1, t.login.validation.emailRequired)
-	.pipe(z.email({ message: t.login.validation.emailInvalid }));
+	.min(1, 'Vul je e-mailadres in')
+	.pipe(z.email({ message: 'Vul een geldig e-mailadres in' }));
 
 export const loginSchema = z.object({
 	email,
-	_password: z.string().min(1, t.login.validation.passwordRequired),
+	_password: z.string().min(1, 'Vul je wachtwoord in'),
 	redirectTo: z.string().optional()
 });
 
 export const registerSchema = z.object({
-	name: z.string().trim().min(2, t.login.validation.nameRequired),
+	name: z.string().trim().min(2, 'Vul je naam in (minimaal 2 tekens)'),
 	email,
-	_password: z.string().min(8, t.errors.PASSWORD_TOO_SHORT),
+	_password: z.string().min(8, 'Je wachtwoord moet minimaal 8 tekens bevatten'),
 	redirectTo: z.string().optional()
 });
 

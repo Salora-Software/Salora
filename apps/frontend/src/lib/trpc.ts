@@ -7,7 +7,7 @@ import SuperJSON from '$lib/superjson';
 import { env } from '$env/dynamic/public';
 import { toast } from 'svelte-sonner';
 import { observable } from '@trpc/server/observable';
-import { getErrorMessage, t } from './translation';
+import { errors, getErrorMessage } from './error-messages';
 import { isAbortError } from './is-abort-error';
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
 import { createTrpcQueryProxy } from './createTrpcQueryProxy';
@@ -30,24 +30,24 @@ export const customLink: TRPCLink<AppRouter> = () => {
 					}
 
 					try {
-						let errors: { message: keyof typeof t.errors; code: keyof typeof t.errors }[] =
+						let parsedErrors: { message: keyof typeof errors; code: keyof typeof errors }[] =
 							JSON.parse(err.message);
 
-						for (let error of errors) {
+						for (let error of parsedErrors) {
 							console.error(error);
 							toast.error(
-								getErrorMessage(error.message) || getErrorMessage(error.code) || t.errors.default
+								getErrorMessage(error.message) || getErrorMessage(error.code) || errors.default
 							);
 						}
 					} catch (e) {
 						if (Array.isArray(err)) {
 							for (let error of err) {
 								console.error(error);
-								toast.error(getErrorMessage(error.message) || t.errors.default);
+								toast.error(getErrorMessage(error.message) || errors.default);
 							}
 						} else {
 							console.error(err);
-							toast.error(getErrorMessage(err.message) || t.errors.default);
+							toast.error(getErrorMessage(err.message) || errors.default);
 						}
 					}
 					observer.error(err);

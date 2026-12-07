@@ -264,7 +264,6 @@
 		</div>
 		<div class="actions">
 			<Button
-				variant="outline"
 				class="text-sm"
 				onclick={() => {
 					resetForm();

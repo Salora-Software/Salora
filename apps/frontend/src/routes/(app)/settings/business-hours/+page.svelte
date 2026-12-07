@@ -10,7 +10,6 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
-	import { t } from '$lib/translation.js';
 	import { Separator } from '$lib/components/ui/separator/index';
 	import * as Select from '$lib/components/ui/select/index';
 	import TimeSlotScheduler, {
@@ -54,9 +53,7 @@
 	});
 </script>
 
-<h2 class="text-2xl font-semibold">
-	{t.pages['business-hours']}
-</h2>
+<h2 class="text-2xl font-semibold">Openingstijden</h2>
 <p class="text-muted-foreground max-w-150 text-sm">
 	Stel hier de openingstijden van uw bedrijf in. (De tijdzone is ingesteld op {activeBranch?.timeZone}
 	als je dit wilt wijzigen, klik dan

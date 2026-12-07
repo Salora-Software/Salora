@@ -7,7 +7,6 @@
 	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { t } from '$lib/translation.js';
 	import { Separator } from '$lib/components/ui/separator/index';
 	import LoaderCircle from '@solar-icons/svelte/linear/loader';
 	import Plus from '@solar-icons/svelte/linear/add';
@@ -30,7 +29,7 @@
 
 <div class="mb-2 flex flex-wrap justify-between">
 	<div class="flex h-min items-center gap-2">
-		<h2 class="text-2xl font-semibold">{t.pages.employees}</h2>
+		<h2 class="text-2xl font-semibold">Medewerkers</h2>
 		<Tooltip.Provider delayDuration={150}>
 			<Tooltip.Root>
 				<Tooltip.Trigger class="flex items-center gap-2">

@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { bookingStatusLabels } from '$lib/labels';
 	import { DateTime } from 'luxon';
 	import AlignLeft from '@solar-icons/svelte/linear/text-align-left';
 	import { bookingStatusIcons, type BookingStatus } from '$lib/booking-status';
-	import { t } from '$lib/translation';
 	import { cn } from '$lib/utils';
 	import type { CalendarEvent } from './types';
 
@@ -79,7 +79,7 @@
 			class="absolute top-1 right-1 rounded-full border px-1 text-[9px] leading-[13px] font-medium whitespace-nowrap"
 			style={`border-color: ${colors.border}; background-color: var(--background); color: ${colors.text};`}
 		>
-			{t.database.enums.bookingStatus.CANCELLED}
+			{bookingStatusLabels.CANCELLED}
 		</span>
 	{/if}
 

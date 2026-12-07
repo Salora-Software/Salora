@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageLabels } from '$lib/labels';
 	import { getBranchesContext } from '$lib/context/branches-context';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { useSidebar } from '$lib/components/ui/sidebar/index.js';
@@ -34,12 +35,29 @@
 		SessionUserState
 	} from '$lib/runes.svelte';
 	import { onboardingStepPath } from '$lib/onboarding';
-	import { t } from '$lib/translation';
 	import { page } from '$app/state';
 	import * as Collapsible from '$lib/components/ui/collapsible';
 	import { cn } from '$lib/utils';
 	import { env } from '$env/dynamic/public';
+	import Rocket from '@solar-icons/svelte/bold-duotone/rocket';
+	import PricingDialog from '$lib/components/PricingDialog.svelte';
+	import { Debounced, useDebounce } from 'runed';
 	let accountSettings = $state(false);
+	let upgradeOpen = $state(false);
+	let pricingOpen = $state(false);
+	const debouncedUpgradeOpen = useDebounce(() => {
+		upgradeOpen = false;
+	}, 200);
+
+	function openUpgrade() {
+		debouncedUpgradeOpen.cancel(); // Annuleert eventuele lopende sluit-timer
+		upgradeOpen = true;
+	}
+
+	function closeUpgrade() {
+		debouncedUpgradeOpen();
+	}
+
 	let {
 		open = $bindable(false),
 		data
@@ -58,6 +76,21 @@
 	const branches = $derived(branchesState.value.branches);
 	const activeBranch = $derived(branches.find((branch) => branch.active));
 	const appVersion = __APP_VERSION__;
+
+	// Free trial countdown (28 days from account creation).
+	const TRIAL_DAYS = 28;
+	let now = $state(Date.now());
+	const trialDaysLeft = $derived.by(() => {
+		const createdAt = data.session?.user?.createdAt;
+		if (!createdAt) return TRIAL_DAYS;
+		const elapsedDays = Math.floor((now - new Date(createdAt).getTime()) / 86_400_000);
+		return Math.max(0, TRIAL_DAYS - elapsedDays);
+	});
+
+	onMount(() => {
+		const interval = setInterval(() => (now = Date.now()), 60 * 60 * 1000);
+		return () => clearInterval(interval);
+	});
 
 	// Menu items.
 	const items = {
@@ -85,6 +118,12 @@
 				}
 			],
 			bottom: [
+				{
+					id: 'upgrade',
+					url: '/upgrade',
+					icon: Rocket,
+					special: true
+				},
 				{
 					id: 'settings',
 					url: '/settings/general',
@@ -179,7 +218,7 @@
 								}}
 							>
 								<Undo2 class="size-6" />
-								<span class="truncate">{t.pages.settings}</span>
+								<span class="truncate">{pageLabels.settings}</span>
 							</a>
 						{/snippet}
 					</Sidebar.MenuButton>
@@ -330,54 +369,121 @@
 							<Sidebar.Menu>
 								<!-- {#each (items[page.url.pathname.split('/')[1] as keyof typeof items] || items.default)[key] as item} -->
 								{#each value as item}
-									<Sidebar.MenuItem
-										class={(() => {
-											const current = page.url.pathname;
-											// Find the length of the matching prefix between current and item.url
-											const matchLength = (a: string, b: string) => {
-												let i = 0;
-												while (i < a.length && i < b.length && a[i] === b[i]) i++;
-												return i;
-											};
-											// Get all menu items for this group
-											const groupItems = value;
-											// Find the item with the longest matching prefix
-											let bestMatch = groupItems.reduce(
-												(acc, cur) => {
-													const len = matchLength(current, cur.url);
-													return len > acc.len ? { len, url: cur.url } : acc;
-												},
-												{ len: 0, url: '' }
-											);
-											const isBest =
-												item.url === bestMatch.url &&
-												bestMatch.len > 0 &&
-												current.includes(item.url);
-											return isBest
-												? 'bg-secondary outline-border rounded-md outline-1'
-												: '' + key === 'bottom'
-													? `flex h-full flex-col items-end`
-													: '';
-										})()}
-									>
-										<Sidebar.MenuButton>
-											{#snippet child({ props })}
-												<Tooltip.Provider delayDuration={0} disabled={sidebar.open}>
-													<Tooltip.Root>
-														<Tooltip.Trigger class="w-full">
-															<a href={item.url} {...props} class={'w-full ' + props.class}>
-																<item.icon />
-																<span>{t.pages[item.id as keyof typeof t.pages] || item.id} </span>
-															</a>
-														</Tooltip.Trigger>
-														<Tooltip.Content side="right">
-															<p>{t.pages[item.id as keyof typeof t.pages] || item.id}</p>
-														</Tooltip.Content>
-													</Tooltip.Root>
-												</Tooltip.Provider>
-											{/snippet}
-										</Sidebar.MenuButton>
-									</Sidebar.MenuItem>
+									{@const isSpecial = 'special' in item && Boolean(item.special)}
+									{#if isSpecial}
+										{#if false}
+											<Sidebar.MenuItem>
+												<Collapsible.Root
+													bind:open={upgradeOpen}
+													class="group/upgrade bg-primary/5 border-primary/20 rounded-md border group-data-[collapsible=icon]:size-8!"
+													onmouseenter={() => openUpgrade()}
+													onmouseleave={() => closeUpgrade()}
+												>
+													<Collapsible.Trigger>
+														{#snippet child({ props })}
+															<Sidebar.MenuButton
+																{...props}
+																class={cn(
+																	props?.class || '',
+																	'text-foreground cursor-pointer bg-transparent hover:bg-transparent'
+																)}
+																onclick={() => (pricingOpen = true)}
+															>
+																<item.icon
+																	color="var(--primary)"
+																	secondaryColor="color-mix(in oklab, var(--primary) 70%, var(--background))"
+																	class="size-4 shrink-0"
+																/>
+																<span
+																	class="text-sm font-semibold group-data-[collapsible=icon]:hidden"
+																>
+																	Kies je pakket
+																</span>
+															</Sidebar.MenuButton>
+														{/snippet}
+													</Collapsible.Trigger>
+													<Collapsible.Content forceMount>
+														<div
+															class="grid transition-[grid-template-rows,opacity] duration-200 ease-out group-data-[collapsible=icon]:hidden {upgradeOpen
+																? 'grid-rows-[1fr] opacity-100'
+																: 'grid-rows-[0fr] opacity-0'}"
+														>
+															<div class="overflow-hidden">
+																<button
+																	type="button"
+																	class="block w-full px-2 pb-1.5 text-left"
+																	onclick={() => (pricingOpen = true)}
+																>
+																	<p class="text-foreground/70 text-xs leading-tight">
+																		Je hebt nog geen pakket gekozen. Kies een pakket en behou je
+																		gegevens en afspraken.
+																	</p>
+																	<p
+																		class="text-foreground -mt-2.5 text-right text-xs font-semibold"
+																	>
+																		{trialDaysLeft > 0
+																			? `Nog ${trialDaysLeft} dagen`
+																			: 'Proefperiode verlopen'}
+																	</p>
+																</button>
+															</div>
+														</div>
+													</Collapsible.Content>
+												</Collapsible.Root>
+											</Sidebar.MenuItem>
+										{/if}
+									{:else}
+										<Sidebar.MenuItem
+											class={(() => {
+												const current = page.url.pathname;
+												// Find the length of the matching prefix between current and item.url
+												const matchLength = (a: string, b: string) => {
+													let i = 0;
+													while (i < a.length && i < b.length && a[i] === b[i]) i++;
+													return i;
+												};
+												// Get all menu items for this group
+												const groupItems = value;
+												// Find the item with the longest matching prefix
+												let bestMatch = groupItems.reduce(
+													(acc, cur) => {
+														const len = matchLength(current, cur.url);
+														return len > acc.len ? { len, url: cur.url } : acc;
+													},
+													{ len: 0, url: '' }
+												);
+												const isBest =
+													item.url === bestMatch.url &&
+													bestMatch.len > 0 &&
+													current.includes(item.url);
+												return isBest
+													? 'bg-secondary outline-border rounded-md'
+													: '' + key === 'bottom'
+														? `flex h-full flex-col items-end`
+														: '';
+											})()}
+										>
+											<Sidebar.MenuButton>
+												{#snippet child({ props })}
+													<Tooltip.Provider delayDuration={0} disabled={sidebar.open}>
+														<Tooltip.Root>
+															<Tooltip.Trigger class="w-full">
+																<a href={item.url} {...props} class={'w-full ' + props.class}>
+																	<item.icon />
+																	<span
+																		>{pageLabels[item.id as keyof typeof pageLabels] || item.id}
+																	</span>
+																</a>
+															</Tooltip.Trigger>
+															<Tooltip.Content side="right">
+																<p>{pageLabels[item.id as keyof typeof pageLabels] || item.id}</p>
+															</Tooltip.Content>
+														</Tooltip.Root>
+													</Tooltip.Provider>
+												{/snippet}
+											</Sidebar.MenuButton>
+										</Sidebar.MenuItem>
+									{/if}
 								{/each}
 							</Sidebar.Menu>
 						{:else}
@@ -395,12 +501,12 @@
 																		{...props}
 																		class={cn(props?.class || '', 'flex justify-between')}
 																	>
-																		<span>{t.pages[key as keyof typeof t.pages] || key}</span>
+																		<span>{pageLabels[key as keyof typeof pageLabels] || key}</span>
 																		<MinusLinear size="16" />
 																	</Sidebar.MenuButton>
 																</Tooltip.Trigger>
 																<Tooltip.Content side="right">
-																	<p>{t.pages[key as keyof typeof t.pages] || key}</p>
+																	<p>{pageLabels[key as keyof typeof pageLabels] || key}</p>
 																</Tooltip.Content>
 															</Tooltip.Root>
 														</Tooltip.Provider>
@@ -409,10 +515,13 @@
 												<Collapsible.Content>
 													<Sidebar.MenuSub>
 														{#each innerValue as any[] as item}
+															{@const isSpecial = 'special' in item && Boolean(item.special)}
 															<Sidebar.MenuItem
-																class={page.url.pathname == item.url
-																	? 'bg-secondary outline-border rounded-md outline-1'
-																	: ''}
+																class={isSpecial
+																	? 'bg-primary/10 rounded-md'
+																	: page.url.pathname == item.url
+																		? 'bg-secondary outline-border rounded-md '
+																		: ''}
 															>
 																<Sidebar.MenuButton>
 																	{#snippet child({ props })}
@@ -424,15 +533,22 @@
 																						{...props}
 																						class={'w-full ' + props.class}
 																					>
-																						<item.icon />
+																						<item.icon
+																							color={isSpecial ? 'var(--primary)' : undefined}
+																							secondaryColor={isSpecial
+																								? 'color-mix(in oklab, var(--primary) 70%, var(--background))'
+																								: undefined}
+																						/>
 																						<span
-																							>{t.pages[item.id as keyof typeof t.pages] || item.id}
+																							>{pageLabels[item.id as keyof typeof pageLabels] ||
+																								item.id}
 																						</span>
 																					</a>
 																				</Tooltip.Trigger>
 																				<Tooltip.Content side="right">
 																					<p>
-																						{t.pages[item.id as keyof typeof t.pages] || item.id}
+																						{pageLabels[item.id as keyof typeof pageLabels] ||
+																							item.id}
 																					</p>
 																				</Tooltip.Content>
 																			</Tooltip.Root>
@@ -553,3 +669,5 @@
 		</p>
 	</Sidebar.Footer>
 </Sidebar.Root>
+
+<PricingDialog bind:open={pricingOpen} />

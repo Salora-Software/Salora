@@ -9,7 +9,6 @@
 	import ChevronLeft from '@solar-icons/svelte/linear/alt-arrow-left';
 	import ChevronRight from '@solar-icons/svelte/linear/alt-arrow-right';
 	import Plus from '@solar-icons/svelte/linear/add';
-	import { language, t } from '$lib/translation';
 	import { cn } from '$lib/utils';
 	import { weekBounds } from './time';
 	import type { CalendarView } from './types';
@@ -44,7 +43,7 @@
 	let calendarDate = $state<DateValue | undefined>(undefined);
 
 	const selectedDT = $derived(
-		DateTime.fromJSDate(selectedDate.toDate(timezone)).setZone(timezone).setLocale(language)
+		DateTime.fromJSDate(selectedDate.toDate(timezone)).setZone(timezone).setLocale('nl')
 	);
 
 	const formattedDate = $derived(
@@ -67,20 +66,20 @@
 </script>
 
 <div
-	class="border-border/70 flex h-[52px] shrink-0 items-center justify-between gap-2 border-b px-2 sm:px-3"
+	class="border-border/70 flex flex-col gap-2 border-b px-2 py-2 sm:grid sm:h-[52px] sm:grid-cols-[auto_1fr] sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-3 sm:py-0"
 >
-	<div class="flex min-w-0 items-center gap-1.5">
+	<div class="grid w-full min-w-0 grid-cols-[1fr_auto] items-center gap-2 sm:w-auto">
 		<Popover.Root bind:open={calendarOpen}>
 			<Popover.Trigger
 				class={cn(
-					'hover:bg-accent flex h-9 w-60 min-w-0 items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors'
+					'hover:bg-accent flex h-9 max-w-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors sm:order-last sm:w-full'
 				)}
 			>
 				<CalendarIcon size={16} class="text-muted-foreground shrink-0" />
 				<span class="truncate">{formattedDate}</span>
 			</Popover.Trigger>
 			<Popover.Content class="w-auto p-0" align="start" side="right">
-				<Calendar locale={language} type="single" bind:value={calendarDate} />
+				<Calendar locale="nl" type="single" bind:value={calendarDate} />
 			</Popover.Content>
 		</Popover.Root>
 
@@ -99,7 +98,7 @@
 				disabled={isToday}
 				onclick={onToday}
 			>
-				{t.dateRange.today}
+				Vandaag
 			</button>
 			<button
 				type="button"
@@ -110,12 +109,14 @@
 				<ChevronRight size={16} />
 			</button>
 		</div>
+	</div>
 
-		<div class="border-border/70 flex h-8 items-stretch overflow-hidden rounded-md border">
+	<div class="flex w-full min-w-0 items-center justify-between gap-2 sm:w-auto">
+		<div class="border-border/70 flex h-8 shrink-0 items-stretch overflow-hidden rounded-md border">
 			<button
 				type="button"
 				class={cn(
-					'flex h-full items-center px-2.5 text-xs font-medium transition-colors',
+					'flex h-full items-center justify-center px-2.5 text-xs font-medium transition-colors',
 					view === 'day' ? 'bg-accent' : 'text-muted-foreground hover:text-foreground'
 				)}
 				onclick={() => onViewChange('day')}
@@ -125,7 +126,7 @@
 			<button
 				type="button"
 				class={cn(
-					'border-border/70 flex h-full items-center border-l px-2.5 text-xs font-medium transition-colors',
+					'border-border/70 flex h-full items-center justify-center border-l px-2.5 text-xs font-medium transition-colors',
 					view === 'week' ? 'bg-accent' : 'text-muted-foreground hover:text-foreground'
 				)}
 				onclick={() => onViewChange('week')}
@@ -133,15 +134,21 @@
 				Week
 			</button>
 		</div>
-	</div>
 
-	{#if trailing}
-		{@render trailing()}
-	{:else}
-		<Button size="sm" class="h-8 shrink-0 gap-1.5" onclick={() => onCreate?.()}>
-			<Plus size={16} />
-			<span class="hidden sm:inline">Nieuwe afspraak</span>
-			<span class="sm:hidden">Nieuw</span>
-		</Button>
-	{/if}
+		{#if trailing}
+			<div class="flex-1 sm:flex-none">
+				{@render trailing()}
+			</div>
+		{:else}
+			<Button
+				size="sm"
+				class="h-8 flex-1 gap-1.5 sm:flex-none"
+				aria-label="Nieuwe afspraak"
+				onclick={() => onCreate?.()}
+			>
+				<Plus size={16} />
+				<span>Nieuwe afspraak</span>
+			</Button>
+		{/if}
+	</div>
 </div>

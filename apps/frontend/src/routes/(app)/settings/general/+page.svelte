@@ -1,11 +1,11 @@
 <script lang="ts">
+	import { bookingStatusLabels } from '$lib/labels';
 	import { getBranchesContext } from '$lib/context/branches-context';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Separator } from '$lib/components/ui/separator/index';
 	import Loader from '@solar-icons/svelte/linear/loader';
 	import Check from '@solar-icons/svelte/linear/check';
 	import Lock from '@solar-icons/svelte/linear/lock';
-	import { t } from '$lib/translation.js';
 	import { bookingStatusIcons, bookingStatusColors, type BookingStatus } from '$lib/booking-status';
 	import { toast } from 'svelte-sonner';
 	import timezones from '$lib/timezones.json';
@@ -135,7 +135,7 @@
 		);
 </script>
 
-<h2 class="text-2xl font-semibold">{t.pages.general}</h2>
+<h2 class="text-2xl font-semibold">Algemeen</h2>
 <p class="text-muted-foreground max-w-150 text-sm">
 	Stel hier de algemene instellingen van uw boekingssysteem in.
 </p>
@@ -150,18 +150,18 @@
 				size="14"
 				class={bookingStatusColors[(form.appointmentStatus ?? 'PENDING') as BookingStatus]}
 			/>
-			{t.database.enums.bookingStatus[
-				(form.appointmentStatus ?? 'PENDING') as keyof typeof t.database.enums.bookingStatus
+			{bookingStatusLabels[
+				(form.appointmentStatus ?? 'PENDING') as keyof typeof bookingStatusLabels
 			]}
 		</span>
 	</Select.Trigger>
 	<Select.Content>
-		{#each Object.keys(t.database.enums.bookingStatus) as key}
+		{#each Object.keys(bookingStatusLabels) as key}
 			{@const StatusIcon = bookingStatusIcons[key as BookingStatus]}
 			<Select.Item value={key}>
 				<span class="inline-flex items-center gap-1.5">
 					<StatusIcon size="14" class={bookingStatusColors[key as BookingStatus]} />
-					{t.database.enums.bookingStatus[key as keyof typeof t.database.enums.bookingStatus]}
+					{bookingStatusLabels[key as keyof typeof bookingStatusLabels]}
 				</span>
 			</Select.Item>
 		{/each}
@@ -174,7 +174,7 @@
 		{#if form.minimumBookingTime}
 			{timeInputs.find((input) => input.value === form.minimumBookingTime)?.label}
 		{:else}
-			{t.database.enums.bookingStatus.PENDING}
+			{bookingStatusLabels.PENDING}
 		{/if}
 	</Select.Trigger>
 	<Select.Content>
@@ -215,7 +215,7 @@
 		{#if form.timeZone}
 			{form.timeZone}
 		{:else}
-			{t.database.enums.bookingStatus.PENDING}
+			{bookingStatusLabels.PENDING}
 		{/if}
 	</Select.Trigger>
 	<Select.Content>

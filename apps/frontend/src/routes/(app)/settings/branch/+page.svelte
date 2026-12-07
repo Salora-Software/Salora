@@ -15,7 +15,6 @@
 	import ImageIcon from '@solar-icons/svelte/linear/gallery';
 	import Loader from '@solar-icons/svelte/linear/loader';
 	import LoaderCircle from '@solar-icons/svelte/linear/loader';
-	import { t } from '$lib/translation';
 	import { toast } from 'svelte-sonner';
 	import Layout from '../+layout.svelte';
 	import { SettingsInput, type SettingsInputProps } from '$lib/components/ui/settings-input/index';
@@ -161,7 +160,7 @@
 	});
 </script>
 
-<h2 class="text-2xl font-semibold">{t.pages.branch}</h2>
+<h2 class="text-2xl font-semibold">Vestiging</h2>
 
 <p class="text-muted-foreground max-w-150 text-sm">
 	Deze instellingen worden gebruikt om uw klanten te informeren over uw vestiging.

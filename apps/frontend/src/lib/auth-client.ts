@@ -3,7 +3,7 @@ import { magicLinkClient, organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/svelte';
 
 import { toast } from 'svelte-sonner';
-import { t } from './translation';
+import { errors } from './error-messages';
 
 const backendOrigin = env.PUBLIC_BACKEND_URL
 	? new URL(env.PUBLIC_BACKEND_URL).origin
@@ -17,7 +17,7 @@ export const { signIn, signUp, signOut, useSession, organization, magicLink, get
 		fetchOptions: {
 			onError: (error) => {
 				const errorKey = typeof error.error.code === 'string' ? error.error.code : 'default';
-				const errorMessages = t.errors as Record<string, unknown>;
+				const errorMessages = errors as Record<string, unknown>;
 				const errorMessage =
 					typeof errorMessages[errorKey] === 'string'
 						? (errorMessages[errorKey] as string)

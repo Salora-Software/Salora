@@ -3,7 +3,6 @@
 	import ChevronRight from '@solar-icons/svelte/linear/alt-arrow-right';
 	import { buttonVariants } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils.js';
-	import { t } from '$lib/translation';
 
 	let {
 		ref = $bindable(null),
@@ -14,7 +13,7 @@
 </script>
 
 {#snippet Fallback()}
-	<span>{t.dateRange.next}</span>
+	<span>Volgende</span>
 	<ChevronRight class="size-4" />
 {/snippet}
 

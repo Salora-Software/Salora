@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { t } from '$lib/translation';
 	import { Separator } from '$lib/components/ui/separator/index';
 	import { toast } from 'svelte-sonner';
 	import { trpc } from '$lib/trpc';
@@ -21,7 +20,7 @@
 	});
 </script>
 
-<h2 class=" text-2xl font-semibold">{t.pages.profile}</h2>
+<h2 class=" text-2xl font-semibold">Profiel</h2>
 
 <p class="text-muted-foreground max-w-150 text-sm">Wijzig uw profielgegevens.</p>
 <Separator class="my-4" />

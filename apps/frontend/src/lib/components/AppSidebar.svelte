@@ -371,63 +371,67 @@
 								{#each value as item}
 									{@const isSpecial = 'special' in item && Boolean(item.special)}
 									{#if isSpecial}
-										<Sidebar.MenuItem>
-											<Collapsible.Root
-												bind:open={upgradeOpen}
-												class="group/upgrade bg-primary/5 border-primary/20 rounded-md border group-data-[collapsible=icon]:size-8!"
-												onmouseenter={() => openUpgrade()}
-												onmouseleave={() => closeUpgrade()}
-											>
-												<Collapsible.Trigger>
-													{#snippet child({ props })}
-														<Sidebar.MenuButton
-															{...props}
-															class={cn(
-																props?.class || '',
-																'text-foreground cursor-pointer bg-transparent hover:bg-transparent'
-															)}
-															onclick={() => (pricingOpen = true)}
-														>
-															<item.icon
-																color="var(--primary)"
-																secondaryColor="color-mix(in oklab, var(--primary) 70%, var(--background))"
-																class="size-4 shrink-0"
-															/>
-															<span
-																class="text-sm font-semibold group-data-[collapsible=icon]:hidden"
-															>
-																Kies je pakket
-															</span>
-														</Sidebar.MenuButton>
-													{/snippet}
-												</Collapsible.Trigger>
-												<Collapsible.Content forceMount>
-													<div
-														class="grid transition-[grid-template-rows,opacity] duration-200 ease-out group-data-[collapsible=icon]:hidden {upgradeOpen
-															? 'grid-rows-[1fr] opacity-100'
-															: 'grid-rows-[0fr] opacity-0'}"
-													>
-														<div class="overflow-hidden">
-															<button
-																type="button"
-																class="block w-full px-2 pb-1.5 text-left"
+										{#if false}
+											<Sidebar.MenuItem>
+												<Collapsible.Root
+													bind:open={upgradeOpen}
+													class="group/upgrade bg-primary/5 border-primary/20 rounded-md border group-data-[collapsible=icon]:size-8!"
+													onmouseenter={() => openUpgrade()}
+													onmouseleave={() => closeUpgrade()}
+												>
+													<Collapsible.Trigger>
+														{#snippet child({ props })}
+															<Sidebar.MenuButton
+																{...props}
+																class={cn(
+																	props?.class || '',
+																	'text-foreground cursor-pointer bg-transparent hover:bg-transparent'
+																)}
 																onclick={() => (pricingOpen = true)}
 															>
-																<p class="text-foreground/70 text-xs leading-tight">
-																	Je hebt nog geen pakket gekozen. Kies een pakket en behou je
-																	gegevens en afspraken.
-																</p>
-																<p class="text-foreground -mt-2.5 text-right text-xs font-semibold">
-																	{trialDaysLeft > 0
-																		? `Nog ${trialDaysLeft} dagen`
-																		: 'Proefperiode verlopen'}
-																</p>
-															</button>
+																<item.icon
+																	color="var(--primary)"
+																	secondaryColor="color-mix(in oklab, var(--primary) 70%, var(--background))"
+																	class="size-4 shrink-0"
+																/>
+																<span
+																	class="text-sm font-semibold group-data-[collapsible=icon]:hidden"
+																>
+																	Kies je pakket
+																</span>
+															</Sidebar.MenuButton>
+														{/snippet}
+													</Collapsible.Trigger>
+													<Collapsible.Content forceMount>
+														<div
+															class="grid transition-[grid-template-rows,opacity] duration-200 ease-out group-data-[collapsible=icon]:hidden {upgradeOpen
+																? 'grid-rows-[1fr] opacity-100'
+																: 'grid-rows-[0fr] opacity-0'}"
+														>
+															<div class="overflow-hidden">
+																<button
+																	type="button"
+																	class="block w-full px-2 pb-1.5 text-left"
+																	onclick={() => (pricingOpen = true)}
+																>
+																	<p class="text-foreground/70 text-xs leading-tight">
+																		Je hebt nog geen pakket gekozen. Kies een pakket en behou je
+																		gegevens en afspraken.
+																	</p>
+																	<p
+																		class="text-foreground -mt-2.5 text-right text-xs font-semibold"
+																	>
+																		{trialDaysLeft > 0
+																			? `Nog ${trialDaysLeft} dagen`
+																			: 'Proefperiode verlopen'}
+																	</p>
+																</button>
+															</div>
 														</div>
-													</div>
-												</Collapsible.Content>
-											</Collapsible.Root>
-										</Sidebar.MenuItem>
+													</Collapsible.Content>
+												</Collapsible.Root>
+											</Sidebar.MenuItem>
+										{/if}
 									{:else}
 										<Sidebar.MenuItem
 											class={(() => {

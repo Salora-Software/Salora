@@ -10,18 +10,21 @@
 
 	import { RangeCalendar } from '$lib/components/ui/range-calendar/index.js';
 	import * as Popover from '$lib/components/ui/popover/index';
+	import * as Collapsible from '$lib/components/ui/collapsible/index';
 	import * as Select from '$lib/components/ui/select';
-	import Separator from '$lib/components/ui/separator/separator.svelte';
 	import { bookingStatusIcons, bookingStatusColors, type BookingStatus } from '$lib/booking-status';
 	import { cn } from '$lib/utils';
-	import { DateFormatter, getLocalTimeZone, today, type DateValue } from '@internationalized/date';
+	import { DateFormatter, getLocalTimeZone, today } from '@internationalized/date';
 	// Import DateValue and DateRange from bits-ui instead to ensure type compatibility
-	import { trpc, trpcQuery } from '$lib/trpc.js';
+	import { trpcQuery } from '$lib/trpc.js';
 	import CalendarDays from '@solar-icons/svelte/linear/calendar';
 	import CalendarIcon from '@solar-icons/svelte/linear/calendar';
 	import DollarSign from '@solar-icons/svelte/linear/dollar';
 	import UserRoundPlus from '@solar-icons/svelte/linear/user-plus-rounded';
 	import UsersRound from '@solar-icons/svelte/linear/users-group-rounded';
+	import PhoneIcon from '@solar-icons/svelte/linear/phone';
+	import UserIcon from '@solar-icons/svelte/linear/user-rounded';
+	import ChevronDown from '@solar-icons/svelte/linear/alt-arrow-down';
 	import type { DateRange } from 'bits-ui';
 
 	// Set default date range to last 30 days
@@ -158,6 +161,23 @@
 
 	const statusTypes = ['CONFIRMED', 'PENDING', 'CANCELLED', 'COMPLETED'];
 
+	// Subtle accent bar colors per appointment type (service). Reuses the
+	// existing category palette so it shifts with the app theme.
+	const appointmentTypeBars = [
+		'bg-[var(--color-category-hair-active)]',
+		'bg-[var(--color-category-beard-active)]',
+		'bg-[var(--color-category-styling-active)]',
+		'bg-[var(--color-category-treatment-active)]',
+		'bg-[var(--color-category-combo-active)]'
+	];
+	const appointmentTypeBar = (type: string) => {
+		let hash = 0;
+		for (let i = 0; i < type.length; i++) {
+			hash = (hash * 31 + type.charCodeAt(i)) >>> 0;
+		}
+		return appointmentTypeBars[hash % appointmentTypeBars.length];
+	};
+
 	const activeBranch = $derived(branchesState.activeBranch);
 	let dashboardStatsQuery = $derived(
 		trpcQuery.v2.authenticated.dashboard.getDashboardStats.createQuery(
@@ -285,18 +305,26 @@
 				typeof appointment.booking?.service?.price === 'number'
 					? appointment.booking.service.price
 					: null;
+			const startDate = appointment.localStartTime ? new Date(appointment.localStartTime) : null;
+			const dayLabelRaw = startDate
+				? new Intl.DateTimeFormat('nl-NL', { weekday: 'long' }).format(startDate)
+				: 'Onbekend';
 
 			return {
 				id: appointment.id, // Add the calendar item ID for updates
-				date: appointment.localStartTime
-					? new Date(appointment.localStartTime).toLocaleDateString('nl-NL', {
+				date: startDate
+					? startDate.toLocaleDateString('nl-NL', {
 							year: 'numeric',
 							month: 'long',
 							day: 'numeric'
 						})
 					: 'Onbekende datum',
-				time: appointment.localStartTime
-					? new Date(appointment.localStartTime).toLocaleTimeString('nl-NL', {
+				dateKey: startDate
+					? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`
+					: 'onbekend',
+				dayLabel: dayLabelRaw.charAt(0).toUpperCase() + dayLabelRaw.slice(1),
+				time: startDate
+					? startDate.toLocaleTimeString('nl-NL', {
 							hour: '2-digit',
 							minute: '2-digit'
 						})
@@ -326,7 +354,8 @@
 				value: appointment.booking?.status || 'PENDING',
 				customer: {
 					name: appointment.customer?.name || 'Onbekende klant',
-					email: appointment.customer?.email || 'Geen email'
+					email: appointment.customer?.email || 'Geen email',
+					phone: appointment.customer?.phone || 'Geen telefoonnummer'
 				},
 				// Store original appointment data for updates
 				originalAppointment: appointment,
@@ -335,6 +364,41 @@
 			};
 		})
 	);
+
+	// Collapse state for the per-day appointment groups.
+	let collapsedDays = $state<Record<string, boolean>>({});
+
+	const todayKey = todayDate.toString();
+	const tomorrowKey = todayDate.add({ days: 1 }).toString();
+
+	// Group the upcoming appointments per day so each day gets its own header.
+	let appointmentGroups = $derived.by(() => {
+		const groups: {
+			key: string;
+			dayLabel: string;
+			dateLabel: string;
+			relativeLabel: string | null;
+			items: typeof upcomingAppointments;
+		}[] = [];
+
+		for (const item of upcomingAppointments) {
+			let group = groups.find((candidate) => candidate.key === item.dateKey);
+			if (!group) {
+				group = {
+					key: item.dateKey,
+					dayLabel: item.dayLabel,
+					dateLabel: item.date,
+					relativeLabel:
+						item.dateKey === todayKey ? 'Vandaag' : item.dateKey === tomorrowKey ? 'Morgen' : null,
+					items: []
+				};
+				groups.push(group);
+			}
+			group.items.push(item);
+		}
+
+		return groups;
+	});
 
 	$effect(() => {
 		// Only update selectedDates from calendar if both start and end are defined
@@ -511,168 +575,200 @@
 	</div>
 </div>
 
-<Card.Root class="mt-8">
-	<Card.Header>
-		<Card.Title>
-			Afspraken
-			<span class="text-muted-foreground text-xs"> (Vandaag & Morgen) </span>
-		</Card.Title>
-	</Card.Header>
-	<Card.Content>
-		{#if !upcomingAppointmentsQuery.isSuccess}
-			<!-- Skeleton loading for appointments -->
-			<div class="space-y-4">
-				{#each Array(3) as _, i}
-					<div class="flex items-stretch gap-2 py-2">
-						<Skeleton class="h-25 w-8 rounded-md" />
-						<div class="flex flex-1 items-stretch gap-2 py-2">
-							<div
-								class="flex min-h-full flex-col justify-between gap-4 xl:flex-row xl:items-center"
-							>
-								<div class="space-y-2">
-									<Skeleton class="h-6 w-30 rounded-md" />
-									<Skeleton class="h-4 w-20 rounded-md" />
-								</div>
-								<div class="space-y-2">
-									<Skeleton class="h-4 w-15 rounded-md" />
-									<Skeleton class="h-5 w-20 rounded-md" />
-								</div>
-							</div>
-							<div
-								class="ml-4 flex min-h-full flex-col justify-between gap-4 xl:flex-row xl:items-center"
-							>
-								<div class="space-y-2">
-									<Skeleton class="h-4 w-25 rounded-md" />
-									<Skeleton class="h-4 w-35 rounded-md" />
-								</div>
-								<div class="space-y-2">
-									<Skeleton class="h-4 w-10 rounded-md" />
-									<Skeleton class="h-5 w-15 rounded-md" />
-								</div>
-							</div>
-						</div>
-						<div
-							class="ml-auto flex min-h-full max-w-full flex-col justify-between gap-4 xl:flex-row xl:items-center"
-						>
-							<div class="space-y-2">
-								<Skeleton class="h-4 w-25 rounded-md" />
-								<Skeleton class="h-4 w-20 rounded-md" />
-							</div>
-							<div>
-								<Skeleton class="h-9 w-37.5 rounded-md" />
-							</div>
-						</div>
+<div class="mt-8 flex flex-col gap-3">
+	<div class="flex flex-wrap items-end justify-between gap-2">
+		<div>
+			<h2 class="text-lg font-semibold">Aankomende afspraken</h2>
+			<p class="text-muted-foreground text-sm">Vandaag en morgen</p>
+		</div>
+		{#if upcomingAppointmentsQuery.isSuccess}
+			<span class="text-muted-foreground text-sm">
+				{upcomingAppointments.length} gepland
+			</span>
+		{/if}
+	</div>
+
+	{#if !upcomingAppointmentsQuery.isSuccess}
+		<!-- Skeleton loading for appointments -->
+		<div class="bg-card overflow-hidden rounded-lg border">
+			{#each Array(2) as _, i}
+				<div class={i > 0 ? 'border-t' : ''}>
+					<div class="bg-muted/50 flex items-center justify-between border-b px-4 py-2.5">
+						<Skeleton class="h-5 w-32 rounded-md" />
+						<Skeleton class="h-5 w-40 rounded-md" />
 					</div>
-					{#if i < 2}
-						<Separator />
-					{/if}
-				{/each}
-			</div>
-		{:else if upcomingAppointments.length > 0}
-			{#each upcomingAppointments as item, i}
-				<Separator />
-				<div
-					class="afspraak-card hover:bg-sidebar-accent flex flex-col items-stretch gap-2 overflow-x-auto py-2 transition-colors sm:flex-row"
-				>
-					<div class="bg-secondary my-auto h-8 w-full shrink-0 rounded-md sm:h-30 sm:w-8"></div>
-					<div class="mobile-zigzag flex flex-1 flex-col items-stretch gap-2 py-2 sm:flex-row">
-						<div
-							class="mobile-zigzag-item flex flex-row items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-4"
-						>
-							<div
-								class="bg-secondary text-secondary-foreground flex flex-wrap items-center gap-2 rounded-md px-2 font-semibold"
-							>
-								<p>{item.date}</p>
-								<p>{item.time}</p>
-							</div>
-							<div class="  font-semibold">
-								<p class="text-muted-foreground">Van:</p>
-								<p class="text-md">{item.duration}</p>
-							</div>
-							<div class="font-semibold">
-								<p class="text-muted-foreground">Afspraak:</p>
-								<p class="text-md">{item.type}</p>
-							</div>
-						</div>
-						<div
-							class="mobile-zigzag-item flex flex-row items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-4"
-						>
-							<div class="font-semibold">
-								<div class="flex items-center gap-1">
-									<p class="text-muted-foreground">Klant:</p>
-									<p class="text-foreground">{item.customer?.name || 'Onbekende klant'}</p>
+					{#each Array(2) as _}
+						<div class="px-4 py-3 pl-5">
+							<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+								<div class="space-y-2">
+									<Skeleton class="h-4 w-24 rounded-md" />
+									<Skeleton class="h-4 w-40 rounded-md" />
 								</div>
-								<p class="text-muted-foreground text-sm">{item.customer?.email || 'Geen email'}</p>
-							</div>
-							<div class="font-semibold">
-								<p class="text-muted-foreground">Prijs:</p>
-								<p class="text-md">€ {item.priceLabel}</p>
-							</div>
-						</div>
-						<div
-							class="right-bar mobile-zigzag-item flex w-full min-w-40 flex-col items-end justify-between gap-2 sm:ml-auto sm:w-auto"
-						>
-							<div class="w-full text-right font-semibold">
-								<p class="text-muted-foreground">Toegewezen aan:</p>
-								<p class="text-foreground">{item.assigned.name}</p>
-							</div>
-							<div class="w-full min-w-30">
-								<Select.Root
-									type="single"
-									disabled={item.isUpdating}
-									onValueChange={(value) => {
-										if (value && value !== item.status) {
-											updateAppointmentStatus(item, value);
-										}
-									}}
-								>
-									<Select.Trigger class="w-full min-w-25" disabled={item.isUpdating}>
-										{@const StatusIcon = bookingStatusIcons[item.status as BookingStatus]}
-										<span class="text-foreground inline-flex items-center gap-1.5">
-											{#if item.isUpdating}
-												Bezig met bijwerken...
-											{:else}
-												<StatusIcon
-													size="14"
-													class={bookingStatusColors[item.status as BookingStatus]}
-												/>
-												{bookingStatusLabels[item.status as keyof typeof bookingStatusLabels]}
-											{/if}
-										</span>
-									</Select.Trigger>
-									<Select.Content>
-										{#each statusTypes as status}
-											{@const StatusIcon = bookingStatusIcons[status as BookingStatus]}
-											<Select.Item value={status}>
-												<span class="inline-flex items-center gap-1.5">
-													<StatusIcon
-														size="14"
-														class={bookingStatusColors[status as BookingStatus]}
-													/>
-													{bookingStatusLabels[status as keyof typeof bookingStatusLabels]}
-												</span>
-											</Select.Item>
-										{/each}
-									</Select.Content>
-								</Select.Root>
+								<div class="space-y-2">
+									<Skeleton class="h-4 w-50 rounded-md" />
+									<Skeleton class="h-3 w-35 rounded-md" />
+								</div>
+								<div class="flex items-center gap-3">
+									<Skeleton class="h-8 w-28 rounded-md" />
+									<Skeleton class="h-8 w-24 rounded-md" />
+								</div>
 							</div>
 						</div>
-					</div>
+					{/each}
 				</div>
 			{/each}
-			<Separator />
-		{:else}
-			<div class="flex h-40 flex-col items-center justify-center">
-				<CalendarDays class="text-muted-foreground mb-4 h-12 w-12" />
-				<p class="text-foreground text-lg font-medium">Geen afspraken voor vandaag en morgen</p>
-				<p class="text-muted-foreground max-w-md text-center text-sm">
-					Er zijn momenteel geen afspraken gepland voor vandaag en morgen. Probeer het later
-					opnieuw.
-				</p>
-			</div>
-		{/if}
-	</Card.Content>
-</Card.Root>
+		</div>
+	{:else if appointmentGroups.length > 0}
+		<!-- One connected calendar block, split per day -->
+		<div class="bg-card overflow-hidden rounded-lg border">
+			{#each appointmentGroups as group (group.key)}
+				<Collapsible.Root
+					open={!collapsedDays[group.key]}
+					onOpenChange={(open) => (collapsedDays[group.key] = !open)}
+					class="border-t first:border-t-0"
+				>
+					<!-- Day header row, part of the calendar block -->
+					<Collapsible.Trigger
+						class="hover:bg-muted/60 bg-muted/50 flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors"
+					>
+						<div class="flex min-w-0 items-center gap-2">
+							<span class="text-base font-semibold">{group.dayLabel}</span>
+							{#if group.relativeLabel}
+								<span
+									class="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[11px] font-semibold"
+								>
+									{group.relativeLabel}
+								</span>
+							{/if}
+						</div>
+						<div class="flex shrink-0 items-center gap-3">
+							<span class="text-muted-foreground text-xs font-medium">
+								{group.items.length}
+								{group.items.length === 1 ? 'afspraak' : 'afspraken'}
+							</span>
+							<span class="text-base font-semibold">{group.dateLabel}</span>
+							<ChevronDown
+								class={cn(
+									'text-muted-foreground size-4 transition-transform duration-200',
+									collapsedDays[group.key] && '-rotate-90'
+								)}
+							/>
+						</div>
+					</Collapsible.Trigger>
+
+					<Collapsible.Content>
+						<div class="divide-y border-t">
+							{#each group.items as item (item.id)}
+								<div class="group/item hover:bg-muted/40 relative transition-colors">
+									<span
+										class={cn('absolute inset-y-0 left-0 w-1', appointmentTypeBar(item.type))}
+										aria-hidden="true"
+									></span>
+									<div
+										class="grid gap-2 px-4 py-2.5 pl-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)_auto] lg:items-center lg:gap-6"
+									>
+										<div class="min-w-0">
+											<p class="text-muted-foreground text-sm tabular-nums">
+												{item.time}
+												<span class="text-[11px]">· {item.duration}</span>
+											</p>
+											<p class="mt-0.5 truncate text-[15px] leading-tight font-medium">
+												{item.type}
+											</p>
+										</div>
+
+										<div class="min-w-0">
+											<p class="truncate text-[15px] leading-tight font-medium">
+												{item.customer.name}
+											</p>
+											<p
+												class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 text-xs"
+											>
+												<span class="inline-flex items-center gap-1">
+													<PhoneIcon class="size-3.5 shrink-0" />
+													{item.customer.phone}
+												</span>
+												<span class="text-border">·</span>
+												<span class="truncate">{item.customer.email}</span>
+											</p>
+										</div>
+
+										<div class="flex flex-wrap items-center gap-x-4 gap-y-2 lg:justify-end">
+											<span class="text-muted-foreground inline-flex items-center gap-1.5 text-sm">
+												<UserIcon class="size-4 shrink-0" />
+												<span class="max-w-32 truncate">{item.assigned.name}</span>
+											</span>
+											<span class="text-sm font-medium tabular-nums">€ {item.priceLabel}</span>
+											<div class="min-w-28">
+												<Select.Root
+													type="single"
+													disabled={item.isUpdating}
+													onValueChange={(value) => {
+														if (value && value !== item.status) {
+															updateAppointmentStatus(item, value);
+														}
+													}}
+												>
+													<Select.Trigger
+														size="sm"
+														class="w-full min-w-25"
+														disabled={item.isUpdating}
+													>
+														{@const StatusIcon = bookingStatusIcons[item.status as BookingStatus]}
+														<span class="text-foreground inline-flex items-center gap-1.5">
+															{#if item.isUpdating}
+																Bezig met bijwerken...
+															{:else}
+																<StatusIcon
+																	size="14"
+																	class={bookingStatusColors[item.status as BookingStatus]}
+																/>
+																{bookingStatusLabels[
+																	item.status as keyof typeof bookingStatusLabels
+																]}
+															{/if}
+														</span>
+													</Select.Trigger>
+													<Select.Content>
+														{#each statusTypes as status}
+															{@const StatusIcon = bookingStatusIcons[status as BookingStatus]}
+															<Select.Item value={status}>
+																<span class="inline-flex items-center gap-1.5">
+																	<StatusIcon
+																		size="14"
+																		class={bookingStatusColors[status as BookingStatus]}
+																	/>
+																	{bookingStatusLabels[status as keyof typeof bookingStatusLabels]}
+																</span>
+															</Select.Item>
+														{/each}
+													</Select.Content>
+												</Select.Root>
+											</div>
+										</div>
+									</div>
+								</div>
+							{/each}
+						</div>
+					</Collapsible.Content>
+				</Collapsible.Root>
+			{/each}
+		</div>
+	{:else}
+		<Card.Root>
+			<Card.Content>
+				<div class="flex h-40 flex-col items-center justify-center">
+					<CalendarDays class="text-muted-foreground mb-4 h-12 w-12" />
+					<p class="text-foreground text-lg font-medium">Geen afspraken voor vandaag en morgen</p>
+					<p class="text-muted-foreground max-w-md text-center text-sm">
+						Er zijn momenteel geen afspraken gepland voor vandaag en morgen. Probeer het later
+						opnieuw.
+					</p>
+				</div>
+			</Card.Content>
+		</Card.Root>
+	{/if}
+</div>
 
 <style>
 	@keyframes wave {
@@ -706,43 +802,5 @@
 		display: inline-block;
 		animation: wave 8s infinite;
 		transform-origin: 70% 70%;
-	}
-
-	/* Mobile-friendly afspraken card tweaks */
-	@media (max-width: 640px) {
-		.afspraak-card {
-			flex-direction: column !important;
-			align-items: stretch !important;
-			gap: 0.5rem !important;
-			padding: 0.75rem 0.5rem !important;
-			border-radius: 0.75rem !important;
-			border-width: 1px !important;
-			border-color: var(--color-muted, #e5e7eb) !important;
-			overflow-x: auto !important;
-		}
-		.afspraak-card > div {
-			min-width: 0;
-		}
-		.afspraak-card .flex-row {
-			flex-direction: row !important;
-			gap: 0.5rem !important;
-			align-items: center !important;
-		}
-		.afspraak-card .flex-col {
-			flex-direction: column !important;
-			gap: 0.5rem !important;
-			align-items: flex-start !important;
-		}
-		.mobile-zigzag .mobile-zigzag-item {
-			width: 100%;
-		}
-		.mobile-zigzag .mobile-zigzag-item:nth-child(odd) {
-			margin-left: 0 !important;
-			margin-right: auto !important;
-		}
-		.mobile-zigzag .mobile-zigzag-item:nth-child(even) {
-			margin-left: auto !important;
-			margin-right: 0 !important;
-		}
 	}
 </style>

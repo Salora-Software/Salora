@@ -1,14 +1,225 @@
-import {
-  TRPCError,
-  type inferProcedureBuilderResolverOptions,
-} from "@trpc/server";
+import { TRPCError } from "@trpc/server";
 
 import { schema } from "@salora/database";
-import { and, count, eq, exists, gte, lt, lte } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  ne,
+} from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { GetDashboardStatsInput } from "./get-dashboard-stats.schema";
 import { type PrivateContext } from "@/middleware/trpc";
-import type { ProcedureResolverOptions } from "@trpc/server/unstable-core-do-not-import";
+
+type Granularity = "daily" | "weekly" | "monthly" | "yearly";
+
+type Bucket = {
+  start: DateTime;
+  end: DateTime;
+  label: string;
+  isForecast: boolean;
+};
+
+type BucketStats = {
+  bookings: number;
+  revenue: number;
+  customers: Set<string>;
+  newCustomers: number;
+};
+
+const createBucketStats = (count: number): BucketStats[] =>
+  Array.from({ length: count }, () => ({
+    bookings: 0,
+    revenue: 0,
+    customers: new Set<string>(),
+    newCustomers: 0,
+  }));
+
+const getGranularity = (totalDays: number): Granularity => {
+  if (totalDays <= 31) return "daily";
+  if (totalDays <= 120) return "weekly";
+  if (totalDays <= 730) return "monthly";
+  return "yearly";
+};
+
+const formatBucketLabel = (
+  start: DateTime,
+  end: DateTime,
+  granularity: Granularity,
+): string => {
+  const startLocal = start.setLocale("nl");
+  const endLocal = end.setLocale("nl");
+
+  if (granularity === "daily") {
+    return startLocal.toFormat("d MMM");
+  }
+
+  if (granularity === "weekly") {
+    if (startLocal.hasSame(endLocal, "day")) {
+      return startLocal.toFormat("d MMM");
+    }
+
+    const sameMonth =
+      startLocal.month === endLocal.month && startLocal.year === endLocal.year;
+
+    return sameMonth
+      ? `${startLocal.toFormat("d")}–${endLocal.toFormat("d MMM")}`
+      : `${startLocal.toFormat("d MMM")} – ${endLocal.toFormat("d MMM")}`;
+  }
+
+  if (granularity === "monthly") {
+    return startLocal.toFormat("MMM yyyy");
+  }
+
+  return startLocal.toFormat("yyyy");
+};
+
+const buildBuckets = (
+  start: DateTime,
+  end: DateTime,
+  granularity: Granularity,
+): Bucket[] => {
+  const buckets: Bucket[] = [];
+
+  if (granularity === "daily") {
+    let cursor = start.startOf("day");
+
+    while (cursor <= end) {
+      const bucketEnd = cursor.endOf("day");
+      buckets.push({
+        start: cursor,
+        end: bucketEnd,
+        label: formatBucketLabel(cursor, bucketEnd, granularity),
+        isForecast: false,
+      });
+      cursor = cursor.plus({ days: 1 }).startOf("day");
+    }
+
+    return buckets;
+  }
+
+  if (granularity === "weekly") {
+    let cursor = start.startOf("day");
+
+    while (cursor <= end) {
+      let bucketEnd = cursor.plus({ days: 6 }).endOf("day");
+      if (bucketEnd > end) bucketEnd = end;
+
+      buckets.push({
+        start: cursor,
+        end: bucketEnd,
+        label: formatBucketLabel(cursor, bucketEnd, granularity),
+        isForecast: false,
+      });
+      cursor = cursor.plus({ days: 7 }).startOf("day");
+    }
+
+    return buckets;
+  }
+
+  if (granularity === "monthly") {
+    let cursor = start.startOf("month");
+
+    while (cursor <= end) {
+      const bucketStart = cursor < start ? start : cursor;
+      const monthEnd = cursor.endOf("month");
+      const bucketEnd = monthEnd > end ? end : monthEnd;
+
+      buckets.push({
+        start: bucketStart,
+        end: bucketEnd,
+        label: formatBucketLabel(cursor, bucketEnd, granularity),
+        isForecast: false,
+      });
+      cursor = cursor.plus({ months: 1 }).startOf("month");
+    }
+
+    return buckets;
+  }
+
+  let cursor = start.startOf("year");
+
+  while (cursor <= end) {
+    const bucketStart = cursor < start ? start : cursor;
+    const yearEnd = cursor.endOf("year");
+    const bucketEnd = yearEnd > end ? end : yearEnd;
+
+    buckets.push({
+      start: bucketStart,
+      end: bucketEnd,
+      label: formatBucketLabel(cursor, bucketEnd, granularity),
+      isForecast: false,
+    });
+    cursor = cursor.plus({ years: 1 }).startOf("year");
+  }
+
+  return buckets;
+};
+
+const buildForecastBuckets = (
+  after: DateTime,
+  granularity: Granularity,
+  count = 3,
+): Bucket[] => {
+  const buckets: Bucket[] = [];
+  let cursor: DateTime;
+
+  if (granularity === "daily" || granularity === "weekly") {
+    cursor = after.plus({ days: 1 }).startOf("day");
+  } else if (granularity === "monthly") {
+    cursor = after.plus({ months: 1 }).startOf("month");
+  } else {
+    cursor = after.plus({ years: 1 }).startOf("year");
+  }
+
+  for (let i = 0; i < count; i++) {
+    let bucketEnd: DateTime;
+
+    if (granularity === "daily") {
+      bucketEnd = cursor.endOf("day");
+    } else if (granularity === "weekly") {
+      bucketEnd = cursor.plus({ days: 6 }).endOf("day");
+    } else if (granularity === "monthly") {
+      bucketEnd = cursor.endOf("month");
+    } else {
+      bucketEnd = cursor.endOf("year");
+    }
+
+    buckets.push({
+      start: cursor,
+      end: bucketEnd,
+      label: formatBucketLabel(cursor, bucketEnd, granularity),
+      isForecast: true,
+    });
+
+    if (granularity === "daily") {
+      cursor = cursor.plus({ days: 1 }).startOf("day");
+    } else if (granularity === "weekly") {
+      cursor = cursor.plus({ days: 7 }).startOf("day");
+    } else if (granularity === "monthly") {
+      cursor = cursor.plus({ months: 1 }).startOf("month");
+    } else {
+      cursor = cursor.plus({ years: 1 }).startOf("year");
+    }
+  }
+
+  return buckets;
+};
+
+const findBucketIndex = (buckets: Bucket[], date: DateTime): number => {
+  for (let i = 0; i < buckets.length; i++) {
+    if (date >= buckets[i].start && date <= buckets[i].end) {
+      return i;
+    }
+  }
+
+  return -1;
+};
 
 export const getDashboardStatsHandler = async ({
   input,
@@ -45,6 +256,10 @@ export const getDashboardStatsHandler = async ({
       .setZone(branch.timeZone)
       .endOf("day");
 
+    if (endOfPeriod < startOfPeriod) {
+      endOfPeriod = startOfPeriod.endOf("day");
+    }
+
     const periodLength = endOfPeriod.diff(startOfPeriod, "days").days;
     endOfLastPeriod = startOfPeriod.minus({ days: 1 }).endOf("day");
     startOfLastPeriod = endOfLastPeriod
@@ -62,57 +277,67 @@ export const getDashboardStatsHandler = async ({
   const startOfLastPeriodUTC = startOfLastPeriod.toJSDate();
   const endOfLastPeriodUTC = endOfLastPeriod.toJSDate();
 
+  const totalDays = Math.ceil(endOfPeriod.diff(startOfPeriod, "days").days) + 1;
+  const granularity = getGranularity(totalDays);
+
+  const actualBuckets = buildBuckets(startOfPeriod, endOfPeriod, granularity);
+  const lastActualBucket = actualBuckets[actualBuckets.length - 1];
+  const shouldForecast = endOfPeriod.startOf("day") >= now.startOf("day");
+  const forecastBuckets =
+    shouldForecast && lastActualBucket
+      ? buildForecastBuckets(lastActualBucket.end, granularity)
+      : [];
+
+  const buckets = [
+    ...actualBuckets.map((bucket) => ({
+      ...bucket,
+      isForecast: bucket.start > now,
+    })),
+    ...forecastBuckets,
+  ];
+
+  const lastBucket = buckets[buckets.length - 1];
+  const chartStartUTC = startOfPeriodUTC;
+  const chartEndUTC = lastBucket ? lastBucket.end.toJSDate() : endOfPeriodUTC;
+
+  const loadAppointments = (start: Date, end: Date) =>
+    db.query.calendarItem.findMany({
+      where: (calendarItem, { and, eq, gte, isNotNull, lte }) =>
+        and(
+          eq(calendarItem.organizationId, organizationId!),
+          eq(calendarItem.type, "BOOKING"),
+          isNotNull(calendarItem.bookingId),
+          gte(calendarItem.startTime, start),
+          lte(calendarItem.startTime, end),
+        ),
+      with: {
+        booking: {
+          with: {
+            service: {
+              columns: {
+                price: true,
+              },
+            },
+            customer: {
+              columns: {
+                id: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: (calendarItem, { asc }) => [asc(calendarItem.startTime)],
+      limit: 5000,
+    });
+
   const [
-    currentPeriodBookings,
-    lastPeriodBookings,
+    chartAppointments,
+    previousPeriodAppointments,
     newCustomersThisPeriod,
     newCustomersLastPeriod,
-    returningCustomers,
   ] = await Promise.all([
-    db.query.booking.findMany({
-      where: (booking, { and, eq, gte, lte }) =>
-        and(
-          eq(booking.organizationId, organizationId!),
-          gte(booking.createdAt, startOfPeriodUTC),
-          lte(booking.createdAt, endOfPeriodUTC),
-        ),
-      columns: {
-        id: true,
-        createdAt: true,
-        customerId: true,
-        status: true,
-      },
-      with: {
-        service: {
-          columns: {
-            price: true,
-          },
-        },
-      },
-      limit: 5000,
-    }),
-    db.query.booking.findMany({
-      where: (booking, { and, eq, gte, lte }) =>
-        and(
-          eq(booking.organizationId, organizationId!),
-          gte(booking.createdAt, startOfLastPeriodUTC),
-          lte(booking.createdAt, endOfLastPeriodUTC),
-        ),
-      columns: {
-        id: true,
-        createdAt: true,
-        customerId: true,
-        status: true,
-      },
-      with: {
-        service: {
-          columns: {
-            price: true,
-          },
-        },
-      },
-      limit: 5000,
-    }),
+    loadAppointments(chartStartUTC, chartEndUTC),
+    loadAppointments(startOfLastPeriodUTC, endOfLastPeriodUTC),
     db.query.customer.findMany({
       where: (customer, { and, eq, gte, lte }) =>
         and(
@@ -136,72 +361,88 @@ export const getDashboardStatsHandler = async ({
         ),
       )
       .then((rows) => rows[0]?.count ?? 0),
-    db
-      .select({ count: count() })
-      .from(schema.customer)
-      .where(
-        and(
-          eq(schema.customer.organizationId, organizationId!),
-          // The customer must have booked within the selected period...
-          exists(
-            db
-              .select()
-              .from(schema.booking)
-              .where(
-                and(
-                  eq(schema.booking.customerId, schema.customer.id),
-                  eq(schema.booking.organizationId, organizationId!),
-                  gte(schema.booking.createdAt, startOfPeriodUTC),
-                  lte(schema.booking.createdAt, endOfPeriodUTC),
-                ),
-              ),
-          ),
-          // ...and must have booked at least once before this period.
-          exists(
-            db
-              .select()
-              .from(schema.booking)
-              .where(
-                and(
-                  eq(schema.booking.customerId, schema.customer.id),
-                  eq(schema.booking.organizationId, organizationId!),
-                  lt(schema.booking.createdAt, startOfPeriodUTC),
-                ),
-              ),
-          ),
-        ),
-      )
-      .then((rows) => rows[0]?.count ?? 0),
   ]);
 
-  const uniqueCustomerIds = new Set(
-    currentPeriodBookings.map((booking) => booking.customerId),
+  const currentPeriodAppointments = chartAppointments.filter(
+    (appointment) => appointment.startTime <= endOfPeriodUTC,
   );
-  const totalCustomersThisPeriod = uniqueCustomerIds.size;
 
-  // Drizzle: get unique customerIds for last period
-  const lastPeriodUniqueCustomers = Array.from(
-    new Set(lastPeriodBookings.map((booking) => booking.customerId)),
+  const activeCurrentAppointments = currentPeriodAppointments.filter(
+    (appointment) => appointment.booking?.status !== "CANCELLED",
   );
-  const totalCustomersLastPeriod = lastPeriodUniqueCustomers.length;
+  const activePreviousAppointments = previousPeriodAppointments.filter(
+    (appointment) => appointment.booking?.status !== "CANCELLED",
+  );
 
-  const currentPeriodRevenue = currentPeriodBookings
+  const currentPeriodRevenue = activeCurrentAppointments
     .filter(
-      (booking) =>
-        booking.status === "CONFIRMED" || booking.status === "COMPLETED",
+      (appointment) =>
+        appointment.booking?.status === "CONFIRMED" ||
+        appointment.booking?.status === "COMPLETED",
     )
-    .reduce((sum, booking) => sum + (booking.service?.price ?? 0), 0);
-  const lastPeriodRevenue = lastPeriodBookings
+    .reduce(
+      (sum, appointment) => sum + (appointment.booking?.service?.price ?? 0),
+      0,
+    );
+  const lastPeriodRevenue = activePreviousAppointments
     .filter(
-      (booking) =>
-        booking.status === "CONFIRMED" || booking.status === "COMPLETED",
+      (appointment) =>
+        appointment.booking?.status === "CONFIRMED" ||
+        appointment.booking?.status === "COMPLETED",
     )
-    .reduce((sum, booking) => sum + (booking.service?.price ?? 0), 0);
+    .reduce(
+      (sum, appointment) => sum + (appointment.booking?.service?.price ?? 0),
+      0,
+    );
+
+  const currentCustomerIds = Array.from(
+    new Set(
+      activeCurrentAppointments
+        .map((appointment) => appointment.booking?.customerId)
+        .filter((customerId): customerId is string => Boolean(customerId)),
+    ),
+  );
+  const lastPeriodCustomerIds = new Set(
+    activePreviousAppointments
+      .map((appointment) => appointment.booking?.customerId)
+      .filter((customerId): customerId is string => Boolean(customerId)),
+  );
+
+  const totalCustomersThisPeriod = currentCustomerIds.length;
+  const totalCustomersLastPeriod = lastPeriodCustomerIds.size;
+
+  let returningCustomers = 0;
+
+  if (currentCustomerIds.length > 0) {
+    const priorCustomerRows = await db
+      .select({ customerId: schema.booking.customerId })
+      .from(schema.calendarItem)
+      .innerJoin(
+        schema.booking,
+        eq(schema.calendarItem.bookingId, schema.booking.id),
+      )
+      .where(
+        and(
+          eq(schema.calendarItem.organizationId, organizationId!),
+          eq(schema.calendarItem.type, "BOOKING"),
+          lt(schema.calendarItem.startTime, startOfPeriodUTC),
+          ne(schema.booking.status, "CANCELLED"),
+          inArray(schema.booking.customerId, currentCustomerIds),
+        ),
+      );
+
+    returningCustomers = new Set(
+      priorCustomerRows
+        .map((row) => row.customerId)
+        .filter((customerId): customerId is string => Boolean(customerId)),
+    ).size;
+  }
 
   const appointmentChange =
-    lastPeriodBookings.length > 0
-      ? ((currentPeriodBookings.length - lastPeriodBookings.length) /
-          lastPeriodBookings.length) *
+    activePreviousAppointments.length > 0
+      ? ((activeCurrentAppointments.length -
+          activePreviousAppointments.length) /
+          activePreviousAppointments.length) *
         100
       : 100;
   const revenueChange =
@@ -221,91 +462,35 @@ export const getDashboardStatsHandler = async ({
         100
       : 100;
 
-  const totalDays = Math.ceil(endOfPeriod.diff(startOfPeriod, "days").days) + 1;
-  let groupingStrategy: "daily" | "weekly" | "monthly" | "yearly";
-  let periodCount: number;
+  const bucketStats = createBucketStats(buckets.length);
 
-  if (totalDays <= 21) {
-    groupingStrategy = "daily";
-    periodCount = totalDays;
-  } else if (totalDays <= 365) {
-    groupingStrategy = "weekly";
-    const weekStart = startOfPeriod.startOf("week");
-    const weekEnd = endOfPeriod.endOf("week");
-    periodCount = Math.ceil(weekEnd.diff(weekStart, "weeks").weeks);
-  } else if (totalDays <= 1825) {
-    groupingStrategy = "monthly";
-    const monthStart = startOfPeriod.startOf("month");
-    const monthEnd = endOfPeriod.endOf("month");
-    periodCount = Math.ceil(monthEnd.diff(monthStart, "months").months);
-  } else {
-    groupingStrategy = "yearly";
-    const yearStart = startOfPeriod.startOf("year");
-    const yearEnd = endOfPeriod.endOf("year");
-    periodCount = Math.ceil(yearEnd.diff(yearStart, "years").years);
-  }
-
-  const bookingsByPeriod = new Array(periodCount).fill(0);
-  const revenueByPeriod = new Array(periodCount).fill(0);
-  const customersByPeriod = new Array(periodCount).fill(0);
-  const newCustomersByPeriod = new Array(periodCount).fill(0);
-  const periodDates = new Array<Date>(periodCount);
-  const periodCustomers = new Array(periodCount)
-    .fill(null)
-    .map(() => new Set<string>());
-
-  const getPeriodIndex = (date: DateTime): number => {
-    switch (groupingStrategy) {
-      case "daily":
-        return Math.floor(date.diff(startOfPeriod, "days").days);
-      case "weekly": {
-        const weekStart = startOfPeriod.startOf("week");
-        return Math.floor(date.startOf("week").diff(weekStart, "weeks").weeks);
-      }
-      case "monthly": {
-        const monthStart = startOfPeriod.startOf("month");
-        return Math.floor(
-          date.startOf("month").diff(monthStart, "months").months,
-        );
-      }
-      case "yearly": {
-        const yearStart = startOfPeriod.startOf("year");
-        return Math.floor(date.startOf("year").diff(yearStart, "years").years);
-      }
-      default:
-        return 0;
+  for (const appointment of chartAppointments) {
+    if (!appointment.booking || appointment.booking.status === "CANCELLED") {
+      continue;
     }
-  };
 
-  const getPeriodStartDate = (index: number): DateTime => {
-    switch (groupingStrategy) {
-      case "daily":
-        return startOfPeriod.plus({ days: index });
-      case "weekly":
-        return startOfPeriod.startOf("week").plus({ weeks: index });
-      case "monthly":
-        return startOfPeriod.startOf("month").plus({ months: index });
-      case "yearly":
-        return startOfPeriod.startOf("year").plus({ years: index });
-      default:
-        return startOfPeriod;
-    }
-  };
-
-  for (const booking of currentPeriodBookings) {
-    const bookingDate = DateTime.fromJSDate(booking.createdAt).setZone(
+    const appointmentDate = DateTime.fromJSDate(appointment.startTime).setZone(
       branch.timeZone,
     );
-    const periodIndex = getPeriodIndex(bookingDate);
+    const bucketIndex = findBucketIndex(buckets, appointmentDate);
 
-    if (periodIndex >= 0 && periodIndex < periodCount) {
-      bookingsByPeriod[periodIndex]++;
-      if (booking.status === "CONFIRMED" || booking.status === "COMPLETED") {
-        revenueByPeriod[periodIndex] += booking.service?.price ?? 0;
-      }
-      if (booking.customerId) {
-        periodCustomers[periodIndex].add(booking.customerId);
-      }
+    if (bucketIndex === -1) continue;
+
+    const stats = bucketStats[bucketIndex];
+    const bucket = buckets[bucketIndex];
+
+    stats.bookings++;
+    if (appointment.booking.customerId) {
+      stats.customers.add(appointment.booking.customerId);
+    }
+
+    if (bucket.isForecast) {
+      stats.revenue += appointment.booking.service?.price ?? 0;
+    } else if (
+      appointment.booking.status === "CONFIRMED" ||
+      appointment.booking.status === "COMPLETED"
+    ) {
+      stats.revenue += appointment.booking.service?.price ?? 0;
     }
   }
 
@@ -313,26 +498,73 @@ export const getDashboardStatsHandler = async ({
     const customerDate = DateTime.fromJSDate(customer.createdAt).setZone(
       branch.timeZone,
     );
-    const periodIndex = getPeriodIndex(customerDate);
+    const bucketIndex = findBucketIndex(buckets, customerDate);
+    const bucket = bucketIndex === -1 ? undefined : buckets[bucketIndex];
 
-    if (periodIndex >= 0 && periodIndex < periodCount) {
-      newCustomersByPeriod[periodIndex]++;
+    if (bucket && !bucket.isForecast) {
+      bucketStats[bucketIndex].newCustomers++;
     }
   }
 
-  for (let i = 0; i < periodCount; i++) {
-    const periodStart = getPeriodStartDate(i);
-    periodDates[i] = periodStart.toUTC().toJSDate();
-    customersByPeriod[i] = periodCustomers[i].size;
-  }
+  const actualBucketStats = bucketStats.filter(
+    (_, index) => !buckets[index].isForecast,
+  );
+  const lookback = actualBucketStats.slice(-4);
+  const fallback = {
+    bookings:
+      lookback.length > 0
+        ? Math.round(
+            lookback.reduce((sum, stats) => sum + stats.bookings, 0) /
+              lookback.length,
+          )
+        : 0,
+    revenue:
+      lookback.length > 0
+        ? Math.round(
+            (lookback.reduce((sum, stats) => sum + stats.revenue, 0) /
+              lookback.length) *
+              100,
+          ) / 100
+        : 0,
+    customers:
+      lookback.length > 0
+        ? Math.round(
+            lookback.reduce((sum, stats) => sum + stats.customers.size, 0) /
+              lookback.length,
+          )
+        : 0,
+    newCustomers:
+      lookback.length > 0
+        ? Math.round(
+            lookback.reduce((sum, stats) => sum + stats.newCustomers, 0) /
+              lookback.length,
+          )
+        : 0,
+  };
 
-  const points = periodDates.map((date, i) => ({
-    date,
-    bookings: bookingsByPeriod[i] || 0,
-    revenue: revenueByPeriod[i] || 0,
-    customers: customersByPeriod[i] || 0,
-    newCustomers: newCustomersByPeriod[i] || 0,
-  }));
+  const points = buckets.map((bucket, index) => {
+    const stats = bucketStats[index];
+    const hasBookedAppointments = stats.bookings > 0;
+    const useAverage = bucket.isForecast && !hasBookedAppointments;
+
+    return {
+      date: bucket.start.toUTC().toJSDate(),
+      end: bucket.end.toUTC().toJSDate(),
+      label: bucket.label,
+      isForecast: bucket.isForecast,
+      basis: bucket.isForecast
+        ? hasBookedAppointments
+          ? ("booked" as const)
+          : ("average" as const)
+        : undefined,
+      bookings: useAverage ? fallback.bookings : stats.bookings,
+      revenue: useAverage ? fallback.revenue : stats.revenue,
+      customers: useAverage ? fallback.customers : stats.customers.size,
+      newCustomers: bucket.isForecast
+        ? fallback.newCustomers
+        : stats.newCustomers,
+    };
+  });
 
   return {
     organizationId,
@@ -344,7 +576,7 @@ export const getDashboardStatsHandler = async ({
     },
     stats: {
       appointments: {
-        current: currentPeriodBookings.length,
+        current: activeCurrentAppointments.length,
         change: Math.round(appointmentChange),
       },
       revenue: {
@@ -361,12 +593,12 @@ export const getDashboardStatsHandler = async ({
       },
     },
     chartData: {
+      granularity,
       points,
       customerTypes: {
         new: newCustomersThisPeriod.length,
         returning: returningCustomers,
       },
-      groupingStrategy,
     },
   };
 };

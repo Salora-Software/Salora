@@ -646,7 +646,7 @@
 								{group.items.length}
 								{group.items.length === 1 ? 'afspraak' : 'afspraken'}
 							</span>
-							<span class="text-base font-semibold">{group.dateLabel}</span>
+							<span class="text-sm font-semibold">{group.dateLabel}</span>
 							<ChevronDown
 								class={cn(
 									'text-muted-foreground size-4 transition-transform duration-200',

@@ -629,27 +629,41 @@
 				>
 					<!-- Day header row, part of the calendar block -->
 					<Collapsible.Trigger
-						class="hover:bg-muted/60 bg-muted/50 flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors"
+						class="hover:bg-muted/60 bg-muted/50 flex w-full flex-col gap-1 px-4 py-2.5 text-left transition-colors sm:flex-row sm:items-center sm:justify-between sm:gap-3"
 					>
-						<div class="flex min-w-0 items-center gap-2">
-							<span class="text-base font-semibold">{group.dayLabel}</span>
-							{#if group.relativeLabel}
-								<span
-									class="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[11px] font-semibold"
-								>
-									{group.relativeLabel}
-								</span>
-							{/if}
+						<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+							<div class="flex min-w-0 items-center gap-2">
+								<span class="text-base font-semibold">{group.dayLabel}</span>
+								{#if group.relativeLabel}
+									<span
+										class="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[11px] font-semibold"
+									>
+										{group.relativeLabel}
+									</span>
+								{/if}
+							</div>
+							<ChevronDown
+								class={cn(
+									'text-muted-foreground size-4 shrink-0 transition-transform duration-200 sm:hidden',
+									collapsedDays[group.key] && '-rotate-90'
+								)}
+							/>
 						</div>
-						<div class="flex shrink-0 items-center gap-3">
+						<div
+							class="flex w-full items-center justify-between gap-3 sm:w-auto sm:shrink-0 sm:justify-end"
+						>
 							<span class="text-muted-foreground text-xs font-medium">
 								{group.items.length}
 								{group.items.length === 1 ? 'afspraak' : 'afspraken'}
 							</span>
-							<span class="text-sm font-semibold">{group.dateLabel}</span>
+							<span
+								class="text-muted-foreground sm:text-foreground text-sm font-medium sm:font-semibold"
+							>
+								{group.dateLabel}
+							</span>
 							<ChevronDown
 								class={cn(
-									'text-muted-foreground size-4 transition-transform duration-200',
+									'text-muted-foreground hidden size-4 shrink-0 transition-transform duration-200 sm:block',
 									collapsedDays[group.key] && '-rotate-90'
 								)}
 							/>

@@ -29,6 +29,8 @@
 	import { getBranchesContext } from '$lib/context/branches-context';
 	import { DateTime } from 'luxon';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import ArrowRight from '@solar-icons/svelte/linear/arrow-right';
+	import Calendar from '@solar-icons/svelte/linear/calendar';
 
 	let {
 		queryClient: queryClientProp,
@@ -364,13 +366,15 @@
 						</Table.Cell>
 						<Table.Cell>{row.name}</Table.Cell>
 						<Table.Cell>
-							<div class="flex flex-col">
-								<span>{formatCurrency(row.price)}</span>
+							<div class="flex flex-col gap-0.5">
+								<span class="font-medium">{formatCurrency(row.price)}</span>
 								{#if row.pendingPrice != null && row.pendingPriceEffectiveAt}
-									<span class="text-muted-foreground text-xs">
-										→ {formatCurrency(row.pendingPrice)} vanaf {formatEffectiveDate(
-											row.pendingPriceEffectiveAt
-										)}
+									<span class="text-muted-foreground inline-flex items-center gap-1 text-xs">
+										<ArrowRight class="size-3" />
+										<span>{formatCurrency(row.pendingPrice)}</span>
+										<span class="text-border px-0.5">·</span>
+										<Calendar class="size-3" />
+										<span>{formatEffectiveDate(row.pendingPriceEffectiveAt)}</span>
 									</span>
 								{/if}
 							</div>
@@ -496,7 +500,7 @@
 						<div>
 							<Label for="duration" class="text-md font-semibold">Duur</Label>
 							<Input
-								class="m-0 w-full"
+								class="mt-1 w-full"
 								id="duration"
 								bind:value={formState.duration}
 								oninput={(e) => {
@@ -511,7 +515,7 @@
 							<Label for="price" class="text-md font-semibold">
 								{formState.schedulePriceChange ? 'Nieuwe prijs' : 'Prijs'}
 							</Label>
-							<div class="relative">
+							<div class="relative mt-1">
 								<Input
 									id="price"
 									class="peer ps-6 pe-12"
@@ -548,6 +552,7 @@
 										>Ingangsdatum</Label
 									>
 									<Input
+										class="mt-1"
 										id="pendingPriceEffectiveAt"
 										type="date"
 										bind:value={formState.pendingPriceEffectiveAt}

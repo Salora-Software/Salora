@@ -28,6 +28,7 @@
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { getBranchesContext } from '$lib/context/branches-context';
 	import { DateTime } from 'luxon';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 
 	let {
 		queryClient: queryClientProp,
@@ -87,10 +88,6 @@
 		return parseFloat(value.replace(/[^0-9]/g, '')) / 100;
 	}
 
-	function formatOptionalPrice(value: string) {
-		return value.trim() === '' ? '' : formatPrice(value);
-	}
-
 	function formatCurrency(value: number) {
 		return new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(value);
 	}
@@ -114,27 +111,16 @@
 	let formState = $state({
 		name: '',
 		price: '0,00',
+		basePrice: '0,00',
 		pendingPrice: '',
 		pendingPriceEffectiveAt: '',
+		schedulePriceChange: false,
 		duration: '30 minuten',
 		assignEmployees: [] as string[],
 		assignEmployeesOpen: false,
 		isSheetOpen: false,
 		isSaving: false,
 		editingId: undefined as string | undefined
-	});
-
-	// Mapt formState naar het verwachte format voor ProductsAction component
-	let actionValues = $derived({
-		name: { value: formState.name },
-		price: { value: formState.price, formatter: formatPrice },
-		duration: { value: formState.duration, formatter: formatDuration },
-		save: { loading: formState.isSaving },
-		sheet: {
-			active: formState.isSheetOpen,
-			loading: false,
-			editing: formState.editingId
-		}
 	});
 
 	// --- Mutaties (oRPC) ---
@@ -219,10 +205,6 @@
 			cell: ({ row }) =>
 				renderComponent(ProductsAction, {
 					id: row.original.id,
-					name: row.original.name,
-					price: row.original.price,
-					duration: row.original.duration,
-					values: actionValues,
 					type: 'service'
 				})
 		}
@@ -235,11 +217,27 @@
 	function resetForm() {
 		formState.name = '';
 		formState.price = '0,00';
+		formState.basePrice = '0,00';
 		formState.pendingPrice = '';
 		formState.pendingPriceEffectiveAt = '';
+		formState.schedulePriceChange = false;
 		formState.duration = '30 minuten';
 		formState.assignEmployees = [];
 		formState.editingId = undefined;
+	}
+
+	function toggleSchedulePrice(checked: boolean) {
+		formState.schedulePriceChange = checked;
+
+		if (checked) {
+			formState.basePrice = formState.price;
+			formState.pendingPrice = formState.pendingPrice || formState.price;
+			formState.price = formState.pendingPrice;
+		} else {
+			formState.pendingPrice = formState.price;
+			formState.price = formState.basePrice;
+			formState.pendingPriceEffectiveAt = '';
+		}
 	}
 
 	async function handleSave() {
@@ -248,11 +246,10 @@
 			return;
 		}
 
-		const hasPendingPrice = formState.pendingPrice.trim() !== '';
-		const hasPendingDate = formState.pendingPriceEffectiveAt.trim() !== '';
+		const isScheduled = !!formState.editingId && formState.schedulePriceChange;
 
-		if (hasPendingPrice !== hasPendingDate) {
-			toast.error('Vul zowel de nieuwe prijs als de ingangsdatum in.');
+		if (isScheduled && !formState.pendingPriceEffectiveAt.trim()) {
+			toast.error('Kies een ingangsdatum voor de prijswijziging.');
 			return;
 		}
 
@@ -261,21 +258,18 @@
 			const payload = {
 				organizationId: orgId,
 				name: formState.name,
-				price: parsePrice(formState.price),
+				price: parsePrice(isScheduled ? formState.basePrice : formState.price),
 				duration: parseInt(formState.duration),
 				employeeIds: formState.assignEmployees,
 				sortingIndex: services.length > 0 ? Math.min(...services.map((s) => s.sortingIndex)) - 1 : 0
 			};
 			const pendingPayload = {
-				pendingPrice: hasPendingPrice ? parsePrice(formState.pendingPrice) : null,
-				pendingPriceEffectiveAt: hasPendingDate ? formState.pendingPriceEffectiveAt : null
+				pendingPrice: isScheduled ? parsePrice(formState.price) : null,
+				pendingPriceEffectiveAt: isScheduled ? formState.pendingPriceEffectiveAt : null
 			};
 
 			if (!formState.editingId) {
-				const created = await createService.mutateAsync(payload);
-				if (hasPendingPrice) {
-					await updateService.mutateAsync({ ...payload, ...pendingPayload, id: created.id });
-				}
+				await createService.mutateAsync(payload);
 			} else {
 				await updateService.mutateAsync({
 					...payload,
@@ -297,12 +291,20 @@
 	}
 
 	function editService(service: ServiceType) {
+		const hasPending =
+			service.pendingPrice != null && service.pendingPriceEffectiveAt != null;
+
 		formState.editingId = service.id;
 		formState.name = service.name;
-		formState.price = formatPrice((service.price * 100).toString());
-		formState.pendingPrice =
-			service.pendingPrice != null ? formatPrice((service.pendingPrice * 100).toString()) : '';
-		formState.pendingPriceEffectiveAt = toDateInputValue(service.pendingPriceEffectiveAt);
+		formState.basePrice = formatPrice((service.price * 100).toString());
+		formState.pendingPrice = hasPending
+			? formatPrice((service.pendingPrice! * 100).toString())
+			: '';
+		formState.price = hasPending ? formState.pendingPrice : formState.basePrice;
+		formState.schedulePriceChange = hasPending;
+		formState.pendingPriceEffectiveAt = hasPending
+			? toDateInputValue(service.pendingPriceEffectiveAt)
+			: '';
 		formState.duration = formatDuration(service.duration.toString());
 		formState.assignEmployees = service.employees.map((e) => e.id);
 		formState.isSheetOpen = true;
@@ -377,10 +379,6 @@
 						<Table.Cell>
 							<ProductsAction
 								id={row.id}
-								name={row.name}
-								price={row.price}
-								duration={row.duration}
-								values={formState}
 								type="service"
 								onEdit={() => editService(row)}
 								onDelete={() => deleteService.mutate({ organizationId: orgId, id: row.id })}
@@ -510,7 +508,9 @@
 							/>
 						</div>
 						<div>
-							<Label for="price" class="text-md font-semibold">Prijs</Label>
+							<Label for="price" class="text-md font-semibold">
+								{formState.schedulePriceChange ? 'Nieuwe prijs' : 'Prijs'}
+							</Label>
 							<div class="relative">
 								<Input
 									id="price"
@@ -524,40 +524,41 @@
 									>€</span
 								>
 							</div>
+							{#if formState.schedulePriceChange}
+								<p class="text-muted-foreground mt-1 text-xs">
+									Huidige prijs: {formatCurrency(parsePrice(formState.basePrice))}
+								</p>
+							{/if}
 						</div>
-						<div>
-							<Label for="pendingPrice" class="text-md font-semibold"
-								>Nieuwe prijs (optioneel)</Label
-							>
-							<div class="relative">
-								<Input
-									id="pendingPrice"
-									class="peer ps-6 pe-12"
-									placeholder="0,00"
-									bind:value={formState.pendingPrice}
-									oninput={() =>
-										(formState.pendingPrice = formatOptionalPrice(formState.pendingPrice))}
+						{#if formState.editingId}
+							<div class="flex items-start gap-2">
+								<Checkbox
+									id="schedulePriceChange"
+									bind:checked={formState.schedulePriceChange}
+									onCheckedChange={(checked) => toggleSchedulePrice(checked === true)}
 								/>
-								<span
-									class="text-muted-foreground pointer-events-none absolute inset-y-0 start-0 flex items-center justify-center ps-3 text-sm"
-									>€</span
-								>
+								<Label for="schedulePriceChange" class="text-sm leading-5 font-normal">
+									Prijs wijzigen vanaf een datum (indien aangevinkt, kan de ingangsdatum
+									worden ingesteld)
+								</Label>
 							</div>
-						</div>
-						<div>
-							<Label for="pendingPriceEffectiveAt" class="text-md font-semibold"
-								>Ingangsdatum prijswijziging</Label
-							>
-							<Input
-								id="pendingPriceEffectiveAt"
-								type="date"
-								bind:value={formState.pendingPriceEffectiveAt}
-							/>
-							<p class="text-muted-foreground mt-1 text-xs">
-								Laat beide velden leeg om geen prijswijziging te plannen. De nieuwe prijs geldt
-								voor nieuwe boekingen met een afspraak op of na deze datum.
-							</p>
-						</div>
+							{#if formState.schedulePriceChange}
+								<div>
+									<Label for="pendingPriceEffectiveAt" class="text-md font-semibold"
+										>Ingangsdatum</Label
+									>
+									<Input
+										id="pendingPriceEffectiveAt"
+										type="date"
+										bind:value={formState.pendingPriceEffectiveAt}
+									/>
+									<p class="text-muted-foreground mt-1 text-xs">
+										De nieuwe prijs geldt voor nieuwe boekingen met een afspraak op of na
+										deze datum.
+									</p>
+								</div>
+							{/if}
+						{/if}
 					{/if}
 				</div>
 			</ScrollArea>

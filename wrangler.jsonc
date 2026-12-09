@@ -22,9 +22,9 @@
       "enabled": true,
     },
   },
-  "limits": {
-    "cpu_ms": 200,
-  },
+  //   "limits": {
+  //     "cpu_ms": 200,
+  //   },
   // ----------------------------------------------------
   // NAMED ENVIRONMENTS (deploy with `--env <name>`)
   // Secrets (BETTER_AUTH_SECRET, SMTP creds) are set with

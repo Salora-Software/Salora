@@ -128,9 +128,9 @@ export const router = createRouter({
 							id: z.string(),
 							createdAt: z.date(),
 							status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED']),
+							price: z.number(),
 							service: z.object({
-								name: z.string(),
-								price: z.number()
+								name: z.string()
 							})
 						})
 					),
@@ -182,7 +182,7 @@ export const router = createRouter({
 				let averageBookingValue = null;
 				if (bookingCount > 0) {
 					const totalValue = customer.bookings.reduce(
-						(sum, booking) => sum + booking.service.price,
+						(sum, booking) => sum + (booking.price ?? booking.service.price),
 						0
 					);
 					averageBookingValue = totalValue / bookingCount;
@@ -213,9 +213,9 @@ export const router = createRouter({
 							id: booking.id,
 							createdAt: booking.createdAt,
 							status: booking.status as 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED',
+							price: booking.price ?? booking.service.price,
 							service: {
-								name: booking.service.name,
-								price: booking.service.price
+								name: booking.service.name
 							}
 						})),
 						statistics: {
@@ -408,7 +408,7 @@ export const router = createRouter({
 				// Calculate summary statistics
 				const totalAppointments = customer.bookings.length;
 				const totalSpent = customer.bookings.reduce(
-					(sum, booking) => sum + booking.service.price,
+					(sum, booking) => sum + (booking.price ?? booking.service.price),
 					0
 				);
 				const lastVisit =
@@ -517,7 +517,7 @@ export const router = createRouter({
 					const periodIndex = getPeriodIndex(bookingDate);
 
 					if (periodIndex >= 0 && periodIndex < periodCount) {
-						monthlyData[periodIndex].income += booking.service.price;
+						monthlyData[periodIndex].income += booking.price ?? booking.service.price;
 						monthlyData[periodIndex].count += 1;
 
 						// Track services for distribution
@@ -593,7 +593,7 @@ export const router = createRouter({
 					date: booking.createdAt.toISOString().split('T')[0],
 					service: booking.service.name,
 					status: booking.status as 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED',
-					amount: booking.service.price
+					amount: booking.price ?? booking.service.price
 				}));
 
 				return {
@@ -633,10 +633,10 @@ export const router = createRouter({
 						status: z.enum(['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED']),
 						duration: z.number(),
 						notes: z.string().nullable(),
+						price: z.number(),
 						service: z.object({
 							id: z.string(),
-							name: z.string(),
-							price: z.number()
+							name: z.string()
 						}),
 						employee: z
 							.object({
@@ -707,10 +707,10 @@ export const router = createRouter({
 					status: booking.status as 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED',
 					duration: booking.duration,
 					notes: booking.notes ?? null,
+					price: booking.price ?? booking.service.price,
 					service: {
 						id: booking.service.id,
-						name: booking.service.name,
-						price: booking.service.price
+						name: booking.service.name
 					},
 					employee: booking.employee
 						? {

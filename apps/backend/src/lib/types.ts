@@ -49,9 +49,9 @@ export interface Customer {
 		id: string;
 		createdAt: Date;
 		status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+		price: number;
 		service: {
 			name: string;
-			price: number;
 		};
 	}>;
 }

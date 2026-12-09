@@ -412,6 +412,9 @@ export const booking = sqliteTable(
     organizationId: text().notNull(),
     userId: text(),
     customerId: text(),
+    // Price snapshot taken from service.price when the booking is created, so
+    // later catalog price changes never rewrite historical revenue.
+    price: real(),
     duration: integer().notNull(),
     notes: text(),
     status: text().notNull(),

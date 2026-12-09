@@ -67,7 +67,14 @@ export const router = createRouter({
 					booking: {
 						with: {
 							customer: true,
-							service: true
+							service: {
+								columns: {
+									id: true,
+									name: true,
+									description: true,
+									duration: true
+								}
+							}
 						}
 					}
 				},
@@ -162,14 +169,12 @@ export const router = createRouter({
 							gte(booking.createdAt, startOfPeriodUTC),
 							lte(booking.createdAt, endOfPeriodUTC)
 						),
-					with: {
-						service: true
-					},
 					columns: {
 						id: true,
 						createdAt: true,
 						customerId: true,
-						status: true
+						status: true,
+						price: true
 					},
 					limit: 5000
 				}),
@@ -180,14 +185,12 @@ export const router = createRouter({
 							gte(booking.createdAt, startOfLastPeriodUTC),
 							lte(booking.createdAt, endOfLastPeriodUTC)
 						),
-					with: {
-						service: true
-					},
 					columns: {
 						id: true,
 						customerId: true,
 						createdAt: true,
-						status: true
+						status: true,
+						price: true
 					},
 					limit: 5000
 				}),
@@ -263,8 +266,7 @@ export const router = createRouter({
 						booking.status === 'CONFIRMED' || booking.status === 'COMPLETED'
 				)
 				.reduce(
-					(sum: number, booking: { service: { price: number } | null }) =>
-						sum + (booking.service?.price ?? 0),
+					(sum: number, booking: { price: number | null }) => sum + (booking.price ?? 0),
 					0
 				);
 			const lastPeriodRevenue = lastPeriodBookings
@@ -273,8 +275,7 @@ export const router = createRouter({
 						booking.status === 'CONFIRMED' || booking.status === 'COMPLETED'
 				)
 				.reduce(
-					(sum: number, booking: { service: { price: number } | null }) =>
-						sum + (booking.service?.price ?? 0),
+					(sum: number, booking: { price: number | null }) => sum + (booking.price ?? 0),
 					0
 				);
 
@@ -387,7 +388,7 @@ export const router = createRouter({
 					bookingsByPeriod[periodIndex]++;
 					// Only add revenue for CONFIRMED or COMPLETED bookings
 					if (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') {
-						revenueByPeriod[periodIndex] += booking.service.price;
+						revenueByPeriod[periodIndex] += booking.price ?? 0;
 					}
 					periodCustomers[periodIndex].add(booking.customerId);
 				}

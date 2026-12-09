@@ -341,13 +341,7 @@ export const getDashboardStatsHandler = async ({
             serviceId: true,
             status: true,
             customerId: true,
-          },
-          with: {
-            service: {
-              columns: {
-                price: true,
-              },
-            },
+            price: true,
           },
         },
       },
@@ -361,7 +355,7 @@ export const getDashboardStatsHandler = async ({
     db
       .select({
         appointments: count(),
-        revenue: sql<number>`coalesce(sum(case when ${schema.booking.status} in ('CONFIRMED', 'COMPLETED') then ${schema.service.price} else 0 end), 0)`,
+        revenue: sql<number>`coalesce(sum(case when ${schema.booking.status} in ('CONFIRMED', 'COMPLETED') then coalesce(${schema.booking.price}, 0) else 0 end), 0)`,
         customers: countDistinct(schema.booking.customerId),
       })
       .from(schema.calendarItem)
@@ -369,7 +363,6 @@ export const getDashboardStatsHandler = async ({
         schema.booking,
         eq(schema.calendarItem.bookingId, schema.booking.id),
       )
-      .leftJoin(schema.service, eq(schema.booking.serviceId, schema.service.id))
       .where(
         and(
           eq(schema.calendarItem.organizationId, organizationId!),
@@ -430,7 +423,7 @@ export const getDashboardStatsHandler = async ({
         appointment.booking?.status === "COMPLETED",
     )
     .reduce(
-      (sum, appointment) => sum + (appointment.booking?.service?.price ?? 0),
+      (sum, appointment) => sum + (appointment.booking?.price ?? 0),
       0,
     );
 
@@ -538,12 +531,12 @@ export const getDashboardStatsHandler = async ({
     }
 
     if (bucket.isForecast) {
-      stats.revenue += appointment.booking.service?.price ?? 0;
+      stats.revenue += appointment.booking.price ?? 0;
     } else if (
       appointment.booking.status === "CONFIRMED" ||
       appointment.booking.status === "COMPLETED"
     ) {
-      stats.revenue += appointment.booking.service?.price ?? 0;
+      stats.revenue += appointment.booking.price ?? 0;
     }
   }
 

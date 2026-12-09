@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { router as createRouter, privateProcedure } from '@/middleware/trpc';
+import type { PrivateContext } from '@/middleware/trpc';
 import { schema } from '@salora/database';
 import { TRPCError } from '@trpc/server';
 import { getEmployeeAvailabilityV2, getOrganization } from '@/lib/general';
@@ -7,6 +8,21 @@ import { sendTemplateEmail } from '@/lib/email';
 
 import { DateTime, Interval } from 'luxon';
 import { eq } from 'drizzle-orm';
+
+const getServicePrice = async (
+	db: PrivateContext['db'],
+	organizationId: string,
+	serviceId: string | null | undefined
+) => {
+	if (!serviceId) return undefined;
+
+	const service = await db.query.service.findFirst({
+		where: (serviceTable, { and, eq }) =>
+			and(eq(serviceTable.id, serviceId), eq(serviceTable.organizationId, organizationId))
+	});
+
+	return service?.price;
+};
 
 // Utility: Given a range and an array of open intervals, return the complement (closed intervals) within the range
 function getClosedIntervals(range: Interval, openIntervals: Interval[]): Interval[] {
@@ -209,7 +225,14 @@ export const router = createRouter({
 				with: {
 					booking: {
 						with: {
-							service: true,
+							service: {
+								columns: {
+									id: true,
+									name: true,
+									description: true,
+									duration: true
+								}
+							},
 							employee: {
 								with: {
 									user: true
@@ -373,6 +396,16 @@ export const router = createRouter({
 						.where(eq(schema.calendarItem.id, id));
 
 					if (type === 'BOOKING' && existingItem?.booking) {
+						const requestedServiceId =
+							'serviceId' in input && input.serviceId ? input.serviceId : undefined;
+						const nextServiceId = requestedServiceId ?? existingItem.booking.serviceId;
+						const shouldCapturePrice =
+							existingItem.booking.price == null ||
+							(!!requestedServiceId && requestedServiceId !== existingItem.booking.serviceId);
+						const capturedPrice = shouldCapturePrice
+							? await getServicePrice(db, organizationId, nextServiceId)
+							: undefined;
+
 						await db
 							.update(schema.booking)
 							.set({
@@ -381,6 +414,7 @@ export const router = createRouter({
 								...(type === 'BOOKING' && 'serviceId' in input && input.serviceId
 									? { serviceId: input.serviceId }
 									: {}),
+								...(capturedPrice !== undefined ? { price: capturedPrice } : {}),
 								...(type === 'BOOKING' && 'memberId' in input && input.memberId
 									? { employeeId: input.memberId }
 									: {})
@@ -439,6 +473,11 @@ export const router = createRouter({
 					// Create calendar item
 					if (type === 'BOOKING' && 'serviceId' in input && input.serviceId) {
 						// Create with booking relationship - serviceId is required for bookings
+						const capturedPrice = await getServicePrice(
+							db,
+							input.organizationId,
+							input.serviceId
+						);
 						const [createdCalendarItem] = await db
 							.insert(schema.calendarItem)
 							.values({
@@ -461,6 +500,7 @@ export const router = createRouter({
 								status: (data.status as schema.BookingStatuses) || 'PENDING',
 								notes: data.notes,
 								serviceId: input.serviceId,
+								price: capturedPrice ?? null,
 								employeeId: 'memberId' in input && input.memberId ? input.memberId : undefined,
 								customerId: null, // This would need to be provided for actual bookings
 								organizationId: input.organizationId,

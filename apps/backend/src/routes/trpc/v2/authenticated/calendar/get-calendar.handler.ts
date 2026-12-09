@@ -49,7 +49,14 @@ export const getCalendarHandler = async ({
 			booking: {
 				with: {
 					customer: true,
-					service: true,
+					service: {
+						columns: {
+							id: true,
+							name: true,
+							description: true,
+							duration: true
+						}
+					},
 					employee: {
 						with: {
 							user: true

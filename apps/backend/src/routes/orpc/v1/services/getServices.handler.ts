@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import { schema } from "@salora/database";
 import { and, eq } from "drizzle-orm";
 import { protectedBase } from "../../bases/protected";
+import { normalizeServicePricing } from "@/lib/service-pricing";
 import {
   getServicesInputSchema,
   getServicesOutputSchema,
@@ -50,11 +51,17 @@ export const getServicesHandler = protectedBase
       });
 
       // 3. Transformeer de data zodat 'employees' een simpele array wordt [{ id, name }]
+      const now = new Date();
+
       return services.map((service) => {
         const { employeeServices, ...rest } = service;
+        const pricing = normalizeServicePricing(service, now);
 
         return {
           ...rest,
+          price: pricing.price,
+          pendingPrice: pricing.pendingPrice,
+          pendingPriceEffectiveAt: pricing.pendingPriceEffectiveAt,
           employees: employeeServices.map((es) => ({
             id: es.member.id,
             // Pak de naam van member of van de gekoppelde user

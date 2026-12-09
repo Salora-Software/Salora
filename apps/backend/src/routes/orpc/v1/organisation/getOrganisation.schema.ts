@@ -21,6 +21,8 @@ export const getOrganizationOutputSchema = z.object({
       id: z.string(),
       name: z.string(),
       price: z.number(),
+      pendingPrice: z.number().nullable(),
+      pendingPriceEffectiveAt: z.date().nullable(),
       description: z.string().nullable(),
       duration: z.number(),
     }),

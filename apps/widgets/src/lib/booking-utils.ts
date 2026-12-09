@@ -144,3 +144,30 @@ export function loadContactFromLocalStorage(): BookingValues['contact'] | null {
 	const storedContact = localStorage.getItem('contact');
 	return storedContact ? JSON.parse(storedContact) : null;
 }
+
+export function resolveServicePriceForDate(
+	service:
+		| {
+				price: number;
+				pendingPrice?: number | null;
+				pendingPriceEffectiveAt?: Date | string | null;
+		  }
+		| null
+		| undefined,
+	appointmentStart?: Date | string | null
+): number {
+	if (!service) return 0;
+
+	if (
+		service.pendingPrice == null ||
+		!service.pendingPriceEffectiveAt ||
+		!appointmentStart
+	) {
+		return service.price;
+	}
+
+	const effectiveAt = new Date(service.pendingPriceEffectiveAt).getTime();
+	const start = new Date(appointmentStart).getTime();
+
+	return start >= effectiveAt ? service.pendingPrice : service.price;
+}

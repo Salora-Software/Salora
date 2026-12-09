@@ -8,11 +8,13 @@ import { sendTemplateEmail } from '@/lib/email';
 
 import { DateTime, Interval } from 'luxon';
 import { eq } from 'drizzle-orm';
+import { resolveServicePriceForDate } from '@/lib/service-pricing';
 
-const getServicePrice = async (
+const getServicePriceForDate = async (
 	db: PrivateContext['db'],
 	organizationId: string,
-	serviceId: string | null | undefined
+	serviceId: string | null | undefined,
+	appointmentStart: Date
 ) => {
 	if (!serviceId) return undefined;
 
@@ -21,7 +23,7 @@ const getServicePrice = async (
 			and(eq(serviceTable.id, serviceId), eq(serviceTable.organizationId, organizationId))
 	});
 
-	return service?.price;
+	return service ? resolveServicePriceForDate(service, appointmentStart) : undefined;
 };
 
 // Utility: Given a range and an array of open intervals, return the complement (closed intervals) within the range
@@ -399,11 +401,19 @@ export const router = createRouter({
 						const requestedServiceId =
 							'serviceId' in input && input.serviceId ? input.serviceId : undefined;
 						const nextServiceId = requestedServiceId ?? existingItem.booking.serviceId;
+						const timeChanged =
+							existingItem.startTime.getTime() !== data.startTime.getTime();
 						const shouldCapturePrice =
 							existingItem.booking.price == null ||
-							(!!requestedServiceId && requestedServiceId !== existingItem.booking.serviceId);
+							(!!requestedServiceId && requestedServiceId !== existingItem.booking.serviceId) ||
+							timeChanged;
 						const capturedPrice = shouldCapturePrice
-							? await getServicePrice(db, organizationId, nextServiceId)
+							? await getServicePriceForDate(
+									db,
+									organizationId,
+									nextServiceId,
+									data.startTime
+								)
 							: undefined;
 
 						await db
@@ -473,10 +483,11 @@ export const router = createRouter({
 					// Create calendar item
 					if (type === 'BOOKING' && 'serviceId' in input && input.serviceId) {
 						// Create with booking relationship - serviceId is required for bookings
-						const capturedPrice = await getServicePrice(
+						const capturedPrice = await getServicePriceForDate(
 							db,
 							input.organizationId,
-							input.serviceId
+							input.serviceId,
+							data.startTime
 						);
 						const [createdCalendarItem] = await db
 							.insert(schema.calendarItem)

@@ -27,6 +27,7 @@
 	import { isAbortError } from '$lib/is-abort-error';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { getBranchesContext } from '$lib/context/branches-context';
+	import { DateTime } from 'luxon';
 
 	let {
 		queryClient: queryClientProp,
@@ -86,10 +87,35 @@
 		return parseFloat(value.replace(/[^0-9]/g, '')) / 100;
 	}
 
+	function formatOptionalPrice(value: string) {
+		return value.trim() === '' ? '' : formatPrice(value);
+	}
+
+	function formatCurrency(value: number) {
+		return new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(value);
+	}
+
+	function formatEffectiveDate(value: Date | string) {
+		return DateTime.fromJSDate(new Date(value))
+			.setZone(activeBranch?.timeZone || 'utc')
+			.toFormat('d MMM yyyy');
+	}
+
+	function toDateInputValue(value: Date | string | null) {
+		if (!value) return '';
+		return (
+			DateTime.fromJSDate(new Date(value))
+				.setZone(activeBranch?.timeZone || 'utc')
+				.toISODate() ?? ''
+		);
+	}
+
 	// --- Form State ---
 	let formState = $state({
 		name: '',
 		price: '0,00',
+		pendingPrice: '',
+		pendingPriceEffectiveAt: '',
 		duration: '30 minuten',
 		assignEmployees: [] as string[],
 		assignEmployeesOpen: false,
@@ -177,9 +203,11 @@
 			accessorKey: 'price',
 			header: 'Prijs',
 			cell: ({ row }) =>
-				new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(
-					row.original.price
-				)
+				row.original.pendingPrice != null && row.original.pendingPriceEffectiveAt
+					? `${formatCurrency(row.original.price)} → ${formatCurrency(
+							row.original.pendingPrice
+						)} vanaf ${formatEffectiveDate(row.original.pendingPriceEffectiveAt)}`
+					: formatCurrency(row.original.price)
 		},
 		{
 			accessorKey: 'duration',
@@ -207,6 +235,8 @@
 	function resetForm() {
 		formState.name = '';
 		formState.price = '0,00';
+		formState.pendingPrice = '';
+		formState.pendingPriceEffectiveAt = '';
 		formState.duration = '30 minuten';
 		formState.assignEmployees = [];
 		formState.editingId = undefined;
@@ -215,6 +245,14 @@
 	async function handleSave() {
 		if (!orgId) {
 			toast.error('Er is geen actieve vestiging');
+			return;
+		}
+
+		const hasPendingPrice = formState.pendingPrice.trim() !== '';
+		const hasPendingDate = formState.pendingPriceEffectiveAt.trim() !== '';
+
+		if (hasPendingPrice !== hasPendingDate) {
+			toast.error('Vul zowel de nieuwe prijs als de ingangsdatum in.');
 			return;
 		}
 
@@ -228,11 +266,22 @@
 				employeeIds: formState.assignEmployees,
 				sortingIndex: services.length > 0 ? Math.min(...services.map((s) => s.sortingIndex)) - 1 : 0
 			};
+			const pendingPayload = {
+				pendingPrice: hasPendingPrice ? parsePrice(formState.pendingPrice) : null,
+				pendingPriceEffectiveAt: hasPendingDate ? formState.pendingPriceEffectiveAt : null
+			};
 
 			if (!formState.editingId) {
-				await createService.mutateAsync(payload);
+				const created = await createService.mutateAsync(payload);
+				if (hasPendingPrice) {
+					await updateService.mutateAsync({ ...payload, ...pendingPayload, id: created.id });
+				}
 			} else {
-				await updateService.mutateAsync({ ...payload, id: formState.editingId });
+				await updateService.mutateAsync({
+					...payload,
+					...pendingPayload,
+					id: formState.editingId
+				});
 			}
 
 			toast.success(`Dienst succesvol ${formState.editingId ? 'bijgewerkt' : 'toegevoegd'}`);
@@ -251,6 +300,9 @@
 		formState.editingId = service.id;
 		formState.name = service.name;
 		formState.price = formatPrice((service.price * 100).toString());
+		formState.pendingPrice =
+			service.pendingPrice != null ? formatPrice((service.pendingPrice * 100).toString()) : '';
+		formState.pendingPriceEffectiveAt = toDateInputValue(service.pendingPriceEffectiveAt);
 		formState.duration = formatDuration(service.duration.toString());
 		formState.assignEmployees = service.employees.map((e) => e.id);
 		formState.isSheetOpen = true;
@@ -310,9 +362,16 @@
 						</Table.Cell>
 						<Table.Cell>{row.name}</Table.Cell>
 						<Table.Cell>
-							{new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(
-								row.price
-							)}
+							<div class="flex flex-col">
+								<span>{formatCurrency(row.price)}</span>
+								{#if row.pendingPrice != null && row.pendingPriceEffectiveAt}
+									<span class="text-muted-foreground text-xs">
+										→ {formatCurrency(row.pendingPrice)} vanaf {formatEffectiveDate(
+											row.pendingPriceEffectiveAt
+										)}
+									</span>
+								{/if}
+							</div>
 						</Table.Cell>
 						<Table.Cell>{formatDuration(row.duration.toString())}</Table.Cell>
 						<Table.Cell>
@@ -465,6 +524,39 @@
 									>€</span
 								>
 							</div>
+						</div>
+						<div>
+							<Label for="pendingPrice" class="text-md font-semibold"
+								>Nieuwe prijs (optioneel)</Label
+							>
+							<div class="relative">
+								<Input
+									id="pendingPrice"
+									class="peer ps-6 pe-12"
+									placeholder="0,00"
+									bind:value={formState.pendingPrice}
+									oninput={() =>
+										(formState.pendingPrice = formatOptionalPrice(formState.pendingPrice))}
+								/>
+								<span
+									class="text-muted-foreground pointer-events-none absolute inset-y-0 start-0 flex items-center justify-center ps-3 text-sm"
+									>€</span
+								>
+							</div>
+						</div>
+						<div>
+							<Label for="pendingPriceEffectiveAt" class="text-md font-semibold"
+								>Ingangsdatum prijswijziging</Label
+							>
+							<Input
+								id="pendingPriceEffectiveAt"
+								type="date"
+								bind:value={formState.pendingPriceEffectiveAt}
+							/>
+							<p class="text-muted-foreground mt-1 text-xs">
+								Laat beide velden leeg om geen prijswijziging te plannen. De nieuwe prijs geldt
+								voor nieuwe boekingen met een afspraak op of na deze datum.
+							</p>
 						</div>
 					{/if}
 				</div>

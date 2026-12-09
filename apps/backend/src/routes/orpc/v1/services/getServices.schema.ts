@@ -9,6 +9,8 @@ export const getServicesOutputSchema = z.array(
     organizationId: z.string(),
     duration: z.number(),
     price: z.number(),
+    pendingPrice: z.number().nullable(),
+    pendingPriceEffectiveAt: z.date().nullable(),
     sortingIndex: z.number(),
     employees: z.array(
       z.object({

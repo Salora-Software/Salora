@@ -319,6 +319,10 @@ export const service = sqliteTable(
     sortingIndex: integer().default(-1).notNull(),
     duration: integer().notNull(),
     price: real().notNull(),
+    // Optional scheduled price change. The pending price applies to new
+    // bookings whose appointment starts on/after pendingPriceEffectiveAt.
+    pendingPrice: real(),
+    pendingPriceEffectiveAt: integer({ mode: "timestamp" }),
     organizationId: text().notNull(),
     visible: integer({ mode: "boolean" }).default(true),
   },

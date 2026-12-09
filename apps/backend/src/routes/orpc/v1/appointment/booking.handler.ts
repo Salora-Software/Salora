@@ -11,6 +11,7 @@ import {
   getBookingCutoffDateTime,
 } from "@/lib/appointment/appointment-context.service";
 import { sendTemplateEmail } from "@/lib/email";
+import { resolveServicePriceForDate } from "@/lib/service-pricing";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
 
 import { createBookingInputSchema } from "./booking.schema";
@@ -210,7 +211,7 @@ export const createBookingHandler = base
           serviceId,
           employeeId: bestEmployee.member.id,
           customerId: customer?.id ?? "",
-          price: service.price,
+          price: resolveServicePriceForDate(service, requestedStart.toJSDate()),
           duration: service.duration,
           notes: contact.notes,
           status: (organization.appointmentStatus as string) || "PENDING",

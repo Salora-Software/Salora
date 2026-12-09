@@ -2,6 +2,7 @@ import { z } from "zod";
 import { router as createRouter, privateProcedure } from "@/middleware/trpc";
 import { schema } from "@salora/database";
 import { convertToLocal } from "@/lib/utils";
+import { normalizeServicePricing } from "@/lib/service-pricing";
 // import { deleteImage, uploadImage } from '@/lib/s3';
 import { eq, exists, and } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -204,6 +205,10 @@ export const router = createRouter({
           .map((organization) => {
             return {
               ...organization,
+              services: organization.services.map((service) => ({
+                ...service,
+                price: normalizeServicePricing(service).price
+              })),
               openingTimes: organization.openingTimes.map((time) => ({
                 ...time,
                 startTimeLocal: convertToLocal(

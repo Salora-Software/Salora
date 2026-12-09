@@ -4,14 +4,17 @@ import { schema } from "@salora/database";
 import {
   and,
   count,
+  countDistinct,
   eq,
+  exists,
   gte,
-  inArray,
   isNotNull,
   lt,
   lte,
   ne,
+  sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { DateTime } from "luxon";
 import type { GetDashboardStatsInput } from "./get-dashboard-stats.schema";
 import { type PrivateContext } from "@/middleware/trpc";
@@ -212,9 +215,21 @@ const buildForecastBuckets = (
 };
 
 const findBucketIndex = (buckets: Bucket[], date: DateTime): number => {
-  for (let i = 0; i < buckets.length; i++) {
-    if (date >= buckets[i].start && date <= buckets[i].end) {
-      return i;
+  // Buckets are contiguous and ordered, so binary search instead of scanning
+  // every bucket for every appointment, which matters when a period has many rows.
+  let low = 0;
+  let high = buckets.length - 1;
+
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const bucket = buckets[middle];
+
+    if (date < bucket.start) {
+      high = middle - 1;
+    } else if (date > bucket.end) {
+      low = middle + 1;
+    } else {
+      return middle;
     }
   }
 
@@ -310,17 +325,27 @@ export const getDashboardStatsHandler = async ({
           gte(calendarItem.startTime, start),
           lte(calendarItem.startTime, end),
         ),
+      // Only fetch the columns the chart actually aggregates. The previous
+      // version pulled every calendarItem and booking column (plus the full
+      // customer row) for up to 5000 rows, which is what made the request
+      // payload/memory usage blow up.
+      columns: {
+        id: true,
+        bookingId: true,
+        startTime: true,
+      },
       with: {
         booking: {
+          columns: {
+            id: true,
+            serviceId: true,
+            status: true,
+            customerId: true,
+          },
           with: {
             service: {
               columns: {
                 price: true,
-              },
-            },
-            customer: {
-              columns: {
-                id: true,
               },
             },
           },
@@ -330,14 +355,41 @@ export const getDashboardStatsHandler = async ({
       limit: 5000,
     });
 
+  // The previous period is only used for the headline cards, so aggregate it
+  // in SQL instead of downloading another full set of appointment rows.
+  const loadPreviousPeriodSummary = () =>
+    db
+      .select({
+        appointments: count(),
+        revenue: sql<number>`coalesce(sum(case when ${schema.booking.status} in ('CONFIRMED', 'COMPLETED') then ${schema.service.price} else 0 end), 0)`,
+        customers: countDistinct(schema.booking.customerId),
+      })
+      .from(schema.calendarItem)
+      .innerJoin(
+        schema.booking,
+        eq(schema.calendarItem.bookingId, schema.booking.id),
+      )
+      .leftJoin(schema.service, eq(schema.booking.serviceId, schema.service.id))
+      .where(
+        and(
+          eq(schema.calendarItem.organizationId, organizationId!),
+          eq(schema.calendarItem.type, "BOOKING"),
+          eq(schema.booking.organizationId, organizationId!),
+          gte(schema.calendarItem.startTime, startOfLastPeriodUTC),
+          lte(schema.calendarItem.startTime, endOfLastPeriodUTC),
+          ne(schema.booking.status, "CANCELLED"),
+        ),
+      )
+      .then((rows) => rows[0] ?? { appointments: 0, revenue: 0, customers: 0 });
+
   const [
     chartAppointments,
-    previousPeriodAppointments,
+    previousPeriodSummary,
     newCustomersThisPeriod,
     newCustomersLastPeriod,
   ] = await Promise.all([
     loadAppointments(chartStartUTC, chartEndUTC),
-    loadAppointments(startOfLastPeriodUTC, endOfLastPeriodUTC),
+    loadPreviousPeriodSummary(),
     db.query.customer.findMany({
       where: (customer, { and, eq, gte, lte }) =>
         and(
@@ -370,21 +422,8 @@ export const getDashboardStatsHandler = async ({
   const activeCurrentAppointments = currentPeriodAppointments.filter(
     (appointment) => appointment.booking?.status !== "CANCELLED",
   );
-  const activePreviousAppointments = previousPeriodAppointments.filter(
-    (appointment) => appointment.booking?.status !== "CANCELLED",
-  );
 
   const currentPeriodRevenue = activeCurrentAppointments
-    .filter(
-      (appointment) =>
-        appointment.booking?.status === "CONFIRMED" ||
-        appointment.booking?.status === "COMPLETED",
-    )
-    .reduce(
-      (sum, appointment) => sum + (appointment.booking?.service?.price ?? 0),
-      0,
-    );
-  const lastPeriodRevenue = activePreviousAppointments
     .filter(
       (appointment) =>
         appointment.booking?.status === "CONFIRMED" ||
@@ -402,52 +441,66 @@ export const getDashboardStatsHandler = async ({
         .filter((customerId): customerId is string => Boolean(customerId)),
     ),
   );
-  const lastPeriodCustomerIds = new Set(
-    activePreviousAppointments
-      .map((appointment) => appointment.booking?.customerId)
-      .filter((customerId): customerId is string => Boolean(customerId)),
-  );
 
   const totalCustomersThisPeriod = currentCustomerIds.length;
-  const totalCustomersLastPeriod = lastPeriodCustomerIds.size;
+  const totalCustomersLastPeriod = previousPeriodSummary.customers;
 
-  let returningCustomers = 0;
+  // Count returning customers with a correlated EXISTS instead of sending one
+  // bound parameter per customer. D1 rejects queries with more than 100 bound
+  // parameters ("too many SQL variables"), which made this fail as soon as a
+  // period had a few hundred customers.
+  const priorCalendarItem = alias(schema.calendarItem, "prior_calendar_item");
+  const priorBooking = alias(schema.booking, "prior_booking");
 
-  if (currentCustomerIds.length > 0) {
-    const priorCustomerRows = await db
-      .select({ customerId: schema.booking.customerId })
-      .from(schema.calendarItem)
-      .innerJoin(
-        schema.booking,
-        eq(schema.calendarItem.bookingId, schema.booking.id),
-      )
-      .where(
-        and(
-          eq(schema.calendarItem.organizationId, organizationId!),
-          eq(schema.calendarItem.type, "BOOKING"),
-          lt(schema.calendarItem.startTime, startOfPeriodUTC),
-          ne(schema.booking.status, "CANCELLED"),
-          inArray(schema.booking.customerId, currentCustomerIds),
+  const returningCustomers = await db
+    .select({ count: countDistinct(schema.booking.customerId) })
+    .from(schema.calendarItem)
+    .innerJoin(
+      schema.booking,
+      eq(schema.calendarItem.bookingId, schema.booking.id),
+    )
+    .where(
+      and(
+        eq(schema.calendarItem.organizationId, organizationId!),
+        eq(schema.calendarItem.type, "BOOKING"),
+        gte(schema.calendarItem.startTime, startOfPeriodUTC),
+        lte(schema.calendarItem.startTime, endOfPeriodUTC),
+        ne(schema.booking.status, "CANCELLED"),
+        isNotNull(schema.booking.customerId),
+        exists(
+          db
+            .select({ matched: sql`1` })
+            .from(priorCalendarItem)
+            .innerJoin(
+              priorBooking,
+              eq(priorCalendarItem.bookingId, priorBooking.id),
+            )
+            .where(
+              and(
+                eq(priorCalendarItem.organizationId, organizationId!),
+                eq(priorCalendarItem.type, "BOOKING"),
+                lt(priorCalendarItem.startTime, startOfPeriodUTC),
+                ne(priorBooking.status, "CANCELLED"),
+                eq(priorBooking.customerId, schema.booking.customerId),
+              ),
+            ),
         ),
-      );
-
-    returningCustomers = new Set(
-      priorCustomerRows
-        .map((row) => row.customerId)
-        .filter((customerId): customerId is string => Boolean(customerId)),
-    ).size;
-  }
+      ),
+    )
+    .then((rows) => rows[0]?.count ?? 0);
 
   const appointmentChange =
-    activePreviousAppointments.length > 0
+    previousPeriodSummary.appointments > 0
       ? ((activeCurrentAppointments.length -
-          activePreviousAppointments.length) /
-          activePreviousAppointments.length) *
+          previousPeriodSummary.appointments) /
+          previousPeriodSummary.appointments) *
         100
       : 100;
   const revenueChange =
-    lastPeriodRevenue > 0
-      ? ((currentPeriodRevenue - lastPeriodRevenue) / lastPeriodRevenue) * 100
+    previousPeriodSummary.revenue > 0
+      ? ((currentPeriodRevenue - previousPeriodSummary.revenue) /
+          previousPeriodSummary.revenue) *
+        100
       : 100;
   const customerChange =
     totalCustomersLastPeriod > 0

@@ -6,11 +6,13 @@ import { getOrganization } from '@/lib/general';
 import type { PrivateContext } from '@/middleware/trpc';
 import type { UpsertCalendarItemInput } from './upsert-calendar-item.schema';
 import { sendTemplateEmail } from "@/lib/email";
+import { resolveServicePriceForDate } from "@/lib/service-pricing";
 
-const getServicePrice = async (
+const getServicePriceForDate = async (
 	db: PrivateContext['db'],
 	organizationId: string,
-	serviceId: string | null | undefined
+	serviceId: string | null | undefined,
+	appointmentStart: Date
 ) => {
 	if (!serviceId) return undefined;
 
@@ -19,7 +21,7 @@ const getServicePrice = async (
 			and(eq(serviceTable.id, serviceId), eq(serviceTable.organizationId, organizationId))
 	});
 
-	return service?.price;
+	return service ? resolveServicePriceForDate(service, appointmentStart) : undefined;
 };
 
 export const upsertCalendarItemHandler = async ({
@@ -119,11 +121,19 @@ export const upsertCalendarItemHandler = async ({
 			const requestedServiceId =
 				'serviceId' in input && input.serviceId ? input.serviceId : undefined;
 			const nextServiceId = requestedServiceId ?? existingItem.booking.serviceId;
+			const timeChanged =
+				existingItem.startTime.getTime() !== data.startTime.getTime();
 			const shouldCapturePrice =
 				existingItem.booking.price == null ||
-				(!!requestedServiceId && requestedServiceId !== existingItem.booking.serviceId);
+				(!!requestedServiceId && requestedServiceId !== existingItem.booking.serviceId) ||
+				timeChanged;
 			const capturedPrice = shouldCapturePrice
-				? await getServicePrice(db, organizationId, nextServiceId)
+				? await getServicePriceForDate(
+						db,
+						organizationId,
+						nextServiceId,
+						data.startTime
+					)
 				: undefined;
 
 			await db
@@ -217,7 +227,12 @@ export const upsertCalendarItemHandler = async ({
 	} else {
 		if (type === 'BOOKING' && 'serviceId' in input && input.serviceId) {
 			const bookingId = crypto.randomUUID();
-			const capturedPrice = await getServicePrice(db, input.organizationId, input.serviceId);
+			const capturedPrice = await getServicePriceForDate(
+				db,
+				input.organizationId,
+				input.serviceId,
+				data.startTime
+			);
 			await db.insert(schema.booking).values({
 				id: bookingId,
 				status: (data.status as schema.BookingStatuses) || 'PENDING',

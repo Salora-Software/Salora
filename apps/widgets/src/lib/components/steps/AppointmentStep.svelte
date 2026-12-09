@@ -11,6 +11,12 @@
 	}
 
 	let { bookingState = $bindable(), branch, onServiceChange }: Props = $props();
+
+	const hasPendingPrice = (service: { pendingPrice?: number | null }) =>
+		service.pendingPrice != null;
+
+	const displayPrice = (service: { price: number; pendingPrice?: number | null }) =>
+		service.pendingPrice != null ? Math.min(service.price, service.pendingPrice) : service.price;
 </script>
 
 <Label class="widget-content-text mb-2">Soort afspraak *</Label>
@@ -37,7 +43,9 @@
 						{service.name}
 					</p>
 					<p class="widget-accent-text">
-						{service.duration} min - € {service.price.toFixed(2)}
+						{service.duration} min - {hasPendingPrice(service) ? 'vanaf ' : ''}€ {displayPrice(
+							service
+						).toFixed(2)}
 					</p>
 				</div>
 			</Select.Item>

@@ -13,6 +13,7 @@ import {
 	getOrganization
 } from '@/lib/general';
 import { DateTime, Interval } from 'luxon';
+import { normalizeServicePricing } from '@/lib/service-pricing';
 
 export const router = createRouter({
 	ping: publicProcedure
@@ -45,6 +46,8 @@ export const router = createRouter({
 						id: z.string(),
 						name: z.string(),
 						price: z.number(),
+						pendingPrice: z.number().nullable(),
+						pendingPriceEffectiveAt: z.date().nullable(),
 						description: z.string().nullable(),
 						duration: z.number()
 					})
@@ -92,12 +95,23 @@ export const router = createRouter({
 					orgResult[0].requiredBookingFields
 				),
 
-				services: servicesResult.sort((a, b) => {
-					if (a.sortingIndex === null && b.sortingIndex === null) return 0;
-					if (a.sortingIndex === null) return 1;
-					if (b.sortingIndex === null) return -1;
-					return a.sortingIndex - b.sortingIndex;
-				}),
+				services: servicesResult
+					.sort((a, b) => {
+						if (a.sortingIndex === null && b.sortingIndex === null) return 0;
+						if (a.sortingIndex === null) return 1;
+						if (b.sortingIndex === null) return -1;
+						return a.sortingIndex - b.sortingIndex;
+					})
+					.map((service) => {
+						const pricing = normalizeServicePricing(service);
+
+						return {
+							...service,
+							price: pricing.price,
+							pendingPrice: pricing.pendingPrice,
+							pendingPriceEffectiveAt: pricing.pendingPriceEffectiveAt
+						};
+					}),
 
 				members: membersResult
 					.map((row) => ({

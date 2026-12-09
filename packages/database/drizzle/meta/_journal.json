@@ -78,6 +78,13 @@
       "when": 1796833476091,
       "tag": "0010_booking_captured_price",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796836149694,
+      "tag": "0011_service_pending_price",
+      "breakpoints": true
     }
   ]
 }

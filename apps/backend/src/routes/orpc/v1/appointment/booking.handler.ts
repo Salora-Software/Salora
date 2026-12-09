@@ -210,6 +210,7 @@ export const createBookingHandler = base
           serviceId,
           employeeId: bestEmployee.member.id,
           customerId: customer?.id ?? "",
+          price: service.price,
           duration: service.duration,
           notes: contact.notes,
           status: (organization.appointmentStatus as string) || "PENDING",

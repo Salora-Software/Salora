@@ -71,6 +71,13 @@
       "when": 1795781823916,
       "tag": "0009_pale_scream",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796833476091,
+      "tag": "0010_booking_captured_price",
+      "breakpoints": true
     }
   ]
 }

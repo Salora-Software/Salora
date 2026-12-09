@@ -313,9 +313,7 @@
 		appointments.map((appointment: any) => {
 			const serviceName = appointment.booking?.service?.name || appointment.title || 'Afspraak';
 			const servicePrice =
-				typeof appointment.booking?.service?.price === 'number'
-					? appointment.booking.service.price
-					: null;
+				typeof appointment.booking?.price === 'number' ? appointment.booking.price : null;
 			const startDate = appointment.localStartTime ? new Date(appointment.localStartTime) : null;
 			const dayLabelRaw = startDate
 				? new Intl.DateTimeFormat('nl-NL', { weekday: 'long' }).format(startDate)

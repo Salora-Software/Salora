@@ -88,10 +88,7 @@
 	// Calculate totals
 	let totalBookings = $derived(totalCount);
 	let totalAmount = $derived(
-		bookings.reduce(
-			(sum: number, booking: { service: { price: number } }) => sum + booking.service.price,
-			0
-		)
+		bookings.reduce((sum: number, booking: { price: number }) => sum + booking.price, 0)
 	);
 
 	const columns: ColumnDef<(typeof bookings)[0]>[] = [
@@ -218,18 +215,18 @@
 			}
 		},
 		{
-			accessorKey: 'service.price',
+			accessorKey: 'price',
 			header: 'Bedrag',
 			enableGlobalFilter: false,
 			cell: ({ row }) => {
-				const priceSnippet = createRawSnippet<[any]>((getService) => {
-					const service = getService();
+				const priceSnippet = createRawSnippet<[number]>((getPrice) => {
+					const price = getPrice();
 					return {
 						render: () =>
-							`<div class="font-medium">€ ${service.price.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}</div>`
+							`<div class="font-medium">€ ${price.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}</div>`
 					};
 				});
-				return renderSnippet(priceSnippet, row.getValue('service'));
+				return renderSnippet(priceSnippet, row.getValue('price'));
 			}
 		},
 		{

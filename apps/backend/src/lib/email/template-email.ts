@@ -222,6 +222,8 @@ export const resolveTemplateEmail = async (
 
   const targetAudience = payload.targetAudience ?? "CUSTOMER";
 
+  const bookingPrice = booking?.price ?? booking?.service?.price;
+
   const customerName = isTestTemplate
     ? "Test Klant"
     : booking?.customer?.name || "Klant";
@@ -281,11 +283,11 @@ export const resolveTemplateEmail = async (
     booking: {
       name: booking?.service?.name || "Intake",
       price:
-        typeof booking?.service?.price === "number"
+        typeof bookingPrice === "number"
           ? new Intl.NumberFormat("nl-NL", {
               style: "currency",
               currency: "EUR",
-            }).format(booking.service.price)
+            }).format(bookingPrice)
           : "",
       date: formatDateTime(appointmentDate, organizationTimeZone),
       time: formatTime(appointmentDate, organizationTimeZone),

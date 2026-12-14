@@ -24,11 +24,6 @@ export interface StatusEnv {
   DB?: unknown;
   DB_DEV?: unknown;
   PUBLIC_CDN_URL?: string;
-  MAIL_EMAIL_SENDER?: string;
-  MAIL_FALLBACK_SERVER?: string;
-  MAIL_FALLBACK_PORT?: string;
-  MAIL_FALLBACK_USERNAME?: string;
-  MAIL_FALLBACK_PASSWORD?: string;
 }
 
 export interface CheckContext {
@@ -108,35 +103,7 @@ async function checkSchema(ctx: CheckContext): Promise<StatusCheckResult> {
   });
 }
 
-function checkConfig(ctx: CheckContext): StatusCheckResult {
-  const start = Date.now();
-  const required = [
-    "MAIL_FALLBACK_SERVER",
-    "MAIL_FALLBACK_PORT",
-    "MAIL_FALLBACK_USERNAME",
-    "MAIL_FALLBACK_PASSWORD",
-  ] as const;
-
-  const missing = required.filter((key) => !ctx.env[key]);
-
-  if (missing.length > 0) {
-    return {
-      name: "config",
-      status: "degraded",
-      durationMs: Date.now() - start,
-      message: `fallback email is not fully configured (missing ${missing.length} value(s))`,
-    };
-  }
-
-  return {
-    name: "config",
-    status: "ok",
-    durationMs: Date.now() - start,
-    message: null,
-  };
-}
-
-/** `app` service: database connectivity, schema presence and config. */
+/** `app` service: database connectivity and schema presence. */
 export async function runAppChecks(
   ctx: CheckContext,
 ): Promise<StatusCheckResult[]> {
@@ -151,7 +118,7 @@ export async function runAppChecks(
     ];
   }
 
-  return [await checkDatabase(ctx), await checkSchema(ctx), checkConfig(ctx)];
+  return [await checkDatabase(ctx), await checkSchema(ctx)];
 }
 
 async function checkCdn(ctx: CheckContext): Promise<StatusCheckResult> {

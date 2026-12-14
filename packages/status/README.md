@@ -6,7 +6,7 @@ Shared health-check logic for the Salora backend status endpoint and the
 The report tracks three services independently, each with its own live status
 and rolling uptime history (`HISTORY_DAYS = 60`):
 
-- **`app`** — database connectivity, schema presence and config.
+- **`app`** — database connectivity and schema presence.
 - **`widget`** — a simple `fetch` to the CDN (`PUBLIC_CDN_URL`) that serves the
   booking widget.
 - **`mailing`** — always `ok`; delivery is handled by Cloudflare.

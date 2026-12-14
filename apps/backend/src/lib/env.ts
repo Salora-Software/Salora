@@ -12,6 +12,8 @@ const envSchema = z.object({
   MAIL_FALLBACK_USERNAME: z.string().optional(),
   MAIL_FALLBACK_PASSWORD: z.string().optional(),
   MAIL_EMAIL_SENDER: z.string().optional(),
+  // Shared secret for the internal `POST /status/run` endpoint.
+  STATUS_CRON_SECRET: z.string().optional(),
   // todo: do we want a default value for this? Im scared of accidentally forgetting and deploying to prod with development env
   NODE_ENV: z.enum(["development", "production"]).default("development"),
   TRUSTED_IPS: z

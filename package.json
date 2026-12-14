@@ -22,6 +22,8 @@
     "deploy": "bun run --env-file=.env turbo run build:worker --filter=frontend && bunx wrangler deploy --env prod",
     "deploy:dev": "bun run --env-file=.env turbo run build:worker --filter=frontend && bunx wrangler deploy --env dev",
     "deploy:ci": "wrangler deploy --env prod",
+    "deploy:status-cron": "bunx wrangler deploy --env prod --config apps/status-cron/wrangler.jsonc",
+    "deploy:status-cron:dev": "bunx wrangler deploy --env dev --config apps/status-cron/wrangler.jsonc",
     "preview": "bun run --env-file=.env turbo run build:worker --filter=frontend && bunx wrangler preview",
     "dev": "bun run --env-file=.env turbo run dev --filter=frontend",
     "dev:worker": "bun run --env-file=.env turbo run dev:worker",

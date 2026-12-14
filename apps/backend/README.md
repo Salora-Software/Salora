@@ -36,6 +36,21 @@ src/
 └── index.ts          # Cloudflare Worker entry point
 ```
 
+## Status endpoint
+
+The backend exposes a public, machine-readable status page:
+
+- `GET /api/status` — health JSON (see `@salora/status` for the shape). Returns
+  `200` when `ok`/`degraded` and `503` when `down`, so uptime monitors can key
+  off the HTTP status.
+- `POST /api/status/run` — runs the checks and persists a run row. Gated by the
+  `STATUS_CRON_SECRET` header (`x-status-cron-secret`); used for manual triggers.
+
+Checks and persistence live in [`@salora/status`](../../packages/status) and are
+shared with the every-5-minutes cron Worker in
+[`apps/status-cron`](../../apps/status-cron), which writes to the
+`status_check_run` D1 table that backs the `cron` block in the response.
+
 ## Architecture & Documentation
 
 For developers (especially AI agents), consult these resources **before making changes**:

@@ -4,6 +4,11 @@ import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { protectedBase } from "../../bases/protected";
 import {
+  isEffectiveDateInPast,
+  normalizeServicePricing,
+  parseServicePriceEffectiveDate,
+} from "@/lib/service-pricing";
+import {
   updateServiceInputSchema,
   updateServiceOutputSchema,
 } from "./updateService.schema";
@@ -48,18 +53,104 @@ export const updateServiceHandler = protectedBase
         });
       }
 
-      const { id, organizationId, employeeIds, ...updateData } = input;
+      const {
+        id,
+        organizationId,
+        employeeIds,
+        pendingPrice: pendingPriceInput,
+        pendingPriceEffectiveAt: pendingDateInput,
+        ...updateData
+      } = input;
+
+      const organization = await db.query.organization.findFirst({
+        where: eq(schema.organization.id, organizationId),
+      });
+
+      if (!organization) {
+        throw new ORPCError("NOT_FOUND", {
+          message: "Organisatie niet gevonden.",
+        });
+      }
+
+      const now = new Date();
+      const normalized = normalizeServicePricing(existingService, now);
+      const serviceUpdate: {
+        name?: string;
+        duration?: number;
+        price?: number;
+        sortingIndex?: number;
+        pendingPrice?: number | null;
+        pendingPriceEffectiveAt?: Date | null;
+      } = { ...updateData };
+
+      // Persist a pending change that has already become due.
+      if (
+        normalized.price !== existingService.price ||
+        normalized.pendingPrice !== existingService.pendingPrice ||
+        normalized.pendingPriceEffectiveAt !== existingService.pendingPriceEffectiveAt
+      ) {
+        serviceUpdate.price = normalized.price;
+        serviceUpdate.pendingPrice = normalized.pendingPrice;
+        serviceUpdate.pendingPriceEffectiveAt =
+          normalized.pendingPriceEffectiveAt;
+      }
+
+      const hasPendingInput =
+        pendingPriceInput !== undefined || pendingDateInput !== undefined;
+
+      if (hasPendingInput) {
+        const nextPendingPrice = pendingPriceInput ?? null;
+        const nextPendingDate = pendingDateInput ?? null;
+
+        if ((nextPendingPrice === null) !== (nextPendingDate === null)) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "Vul zowel de nieuwe prijs als de ingangsdatum in.",
+          });
+        }
+
+        if (nextPendingPrice === null) {
+          serviceUpdate.pendingPrice = null;
+          serviceUpdate.pendingPriceEffectiveAt = null;
+        } else {
+          const effectiveAt = parseServicePriceEffectiveDate(
+            nextPendingDate!,
+            organization.timeZone,
+          );
+
+          if (!effectiveAt) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: "Ongeldige ingangsdatum.",
+            });
+          }
+
+          if (isEffectiveDateInPast(effectiveAt, now, organization.timeZone)) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: "De ingangsdatum kan niet in het verleden liggen.",
+            });
+          }
+
+          // A change scheduled for today applies immediately.
+          if (effectiveAt.getTime() <= now.getTime()) {
+            serviceUpdate.price = nextPendingPrice;
+            serviceUpdate.pendingPrice = null;
+            serviceUpdate.pendingPriceEffectiveAt = null;
+          } else {
+            serviceUpdate.pendingPrice = nextPendingPrice;
+            serviceUpdate.pendingPriceEffectiveAt = effectiveAt;
+          }
+        }
+      }
 
       // 3. Update service en synchroniseer employee-koppelingen.
       // D1 does not support interactive transactions (BEGIN/SAVEPOINT);
       // `batch` runs the statements atomically in a single implicit transaction.
       const statements: BatchItem<"sqlite">[] = [];
 
-      if (Object.keys(updateData).length > 0) {
+      if (Object.keys(serviceUpdate).length > 0) {
         statements.push(
           db
             .update(schema.service)
-            .set(updateData)
+            .set(serviceUpdate)
             .where(eq(schema.service.id, id)),
         );
       }
@@ -114,9 +205,13 @@ export const updateServiceHandler = protectedBase
       }
 
       const { employeeServices, ...rest } = updatedService;
+      const outputPricing = normalizeServicePricing(updatedService);
 
       return {
         ...rest,
+        price: outputPricing.price,
+        pendingPrice: outputPricing.pendingPrice,
+        pendingPriceEffectiveAt: outputPricing.pendingPriceEffectiveAt,
         employees: employeeServices.map((es) => ({
           id: es.member.id,
           name: es.member.user?.name ?? "",

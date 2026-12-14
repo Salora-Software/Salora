@@ -1,0 +1,50 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "salora-status-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-03-20",
+  "compatibility_flags": ["nodejs_compat"],
+  // Every 5 minutes. Must stay in sync with CRON_INTERVAL_SECONDS in @salora/status.
+  "triggers": {
+    "crons": ["*/5 * * * *"],
+  },
+  // Same database safety rule as the app worker: dev/previews only bind DB_DEV,
+  // so a misconfigured dev cron can never write to the production database.
+  "env": {
+    "prod": {
+      "name": "salora-status-cron",
+      "triggers": {
+        "crons": ["*/5 * * * *"],
+      },
+      "vars": {
+        "NODE_ENV": "production",
+        "PUBLIC_CDN_URL": "https://cdn.salora.app",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "salora-frontend",
+          "database_id": "e948003e-f342-4674-a065-4c47c48174ef",
+        },
+      ],
+    },
+    "dev": {
+      "name": "salora-status-cron-dev",
+      "triggers": {
+        "crons": ["*/5 * * * *"],
+      },
+      "vars": {
+        "NODE_ENV": "development",
+        "PUBLIC_CDN_URL": "https://cdn.salora.app",
+      },
+      "d1_databases": [
+        {
+          // NODE_ENV=development -> resolveDb() reads DB_DEV
+          "binding": "DB_DEV",
+          "database_name": "salora-db-dev",
+          "database_id": "89f7d5a4-fa43-4c2a-9ba1-9ce071926089",
+        },
+      ],
+    },
+  },
+}

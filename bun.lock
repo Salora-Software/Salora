@@ -36,6 +36,7 @@
         "@salora/mailer": "workspace:*",
         "@salora/scheduler": "workspace:*",
         "@salora/shared-types": "workspace:*",
+        "@salora/status": "workspace:*",
         "@trpc/server": "^11.32.0",
         "better-auth": "^1.7.28",
         "cuid": "^3.0.0",
@@ -90,7 +91,7 @@
     },
     "apps/frontend": {
       "name": "frontend",
-      "version": "2.1.5",
+      "version": "2.2.0",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.1178.0",
         "@aws-sdk/s3-request-presigner": "^3.1178.0",
@@ -110,6 +111,7 @@
         "@salora/mailer": "workspace:*",
         "@salora/scheduler": "workspace:*",
         "@salora/shared-types": "workspace:*",
+        "@salora/status": "workspace:*",
         "@solar-icons/svelte": "^2.7.0",
         "@tailwindcss/vite": "^4.3.5",
         "@tanstack/query-core": "^5.108.4",
@@ -186,6 +188,18 @@
         "typescript": "^5.9.3",
         "vaul-svelte": "next",
         "vite": "^6.4.6",
+        "wrangler": "^4.168.0",
+      },
+    },
+    "apps/status-cron": {
+      "name": "status-cron",
+      "version": "0.0.1",
+      "dependencies": {
+        "@salora/status": "workspace:*",
+      },
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20260702.1",
+        "typescript": "^5.9.3",
         "wrangler": "^4.168.0",
       },
     },
@@ -361,6 +375,14 @@
       },
       "peerDependencies": {
         "typescript": "^5",
+      },
+    },
+    "packages/status": {
+      "name": "@salora/status",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@types/bun": "^1.3.8",
+        "typescript": "^5.9.3",
       },
     },
   },
@@ -1166,6 +1188,8 @@
     "@salora/scheduler": ["@salora/scheduler@workspace:packages/scheduler"],
 
     "@salora/shared-types": ["@salora/shared-types@workspace:packages/shared-types"],
+
+    "@salora/status": ["@salora/status@workspace:packages/status"],
 
     "@selderee/plugin-htmlparser2": ["@selderee/plugin-htmlparser2@0.11.0", "", { "dependencies": { "domhandler": "^5.0.3", "selderee": "^0.11.0" } }, "sha512-P33hHGdldxGabLFjPPpaTxVolMrzrcegejx+0GxjrIb9Zv48D8yAIA/QTDR2dFl7Uz7urX8aX6+5bCZslr+gWQ=="],
 
@@ -3094,6 +3118,8 @@
     "standard-as-callback": ["standard-as-callback@2.1.0", "", {}, "sha512-qoRRSyROncaz1z0mvYqIE4lCd9p2R90i6GxW3uZv5ucSu8tU7B5HXUP1gG8pVZsYNVaXjk8ClXHPttLyxAL48A=="],
 
     "state-local": ["state-local@1.0.7", "", {}, "sha512-HTEHMNieakEnoe33shBYcZ7NX83ACUjCu8c40iOGEZsngj9zRnkqS9j1pqQPXwobB0ZcVTk27REb7COQ0UR59w=="],
+
+    "status-cron": ["status-cron@workspace:apps/status-cron"],
 
     "statuses": ["statuses@1.4.0", "", {}, "sha512-zhSCtt8v2NDrRlPQpCNtw/heZLtfUDqxBM1udqikb/Hbk52LK4nQSwr10u77iopCW5LsyHpuXS0GnEc48mLeew=="],
 

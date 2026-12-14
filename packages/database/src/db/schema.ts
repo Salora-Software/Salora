@@ -319,6 +319,10 @@ export const service = sqliteTable(
     sortingIndex: integer().default(-1).notNull(),
     duration: integer().notNull(),
     price: real().notNull(),
+    // Optional scheduled price change. The pending price applies to new
+    // bookings whose appointment starts on/after pendingPriceEffectiveAt.
+    pendingPrice: real(),
+    pendingPriceEffectiveAt: integer({ mode: "timestamp" }),
     organizationId: text().notNull(),
     visible: integer({ mode: "boolean" }).default(true),
   },
@@ -630,5 +634,42 @@ export const communicationSetting = sqliteTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+  ],
+);
+
+/**
+ * Persisted result of a status health-check run (see `@salora/status`).
+ * One row per service per cron run, written by the every-5-minutes cron and
+ * read by the public `/api/status`.
+ */
+export const statusCheckRun = sqliteTable(
+  "status_check_run",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    service: text().default("app").notNull(),
+    startedAt: integer({ mode: "timestamp" }).notNull(),
+    finishedAt: integer({ mode: "timestamp" }).notNull(),
+    durationMs: integer().notNull(),
+    status: text().notNull(),
+    checks: text({ mode: "json" })
+      .$type<
+        Array<{
+          name: string;
+          status: string;
+          durationMs: number;
+          message: string | null;
+        }>
+      >()
+      .notNull(),
+    source: text().notNull(),
+    error: text(),
+  },
+  (table) => [
+    index("status_check_run_service_started_at_idx").on(
+      table.service,
+      table.startedAt,
+    ),
   ],
 );

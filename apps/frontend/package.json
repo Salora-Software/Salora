@@ -1,7 +1,7 @@
 {
 	"name": "frontend",
 	"private": true,
-	"version": "2.1.5",
+	"version": "2.2.0",
 	"type": "module",
 	"scripts": {
 		"dev": "bunx --bun vite dev --host",
@@ -73,6 +73,7 @@
 		"@salora/mailer": "workspace:*",
 		"@salora/scheduler": "workspace:*",
 		"@salora/shared-types": "workspace:*",
+		"@salora/status": "workspace:*",
 		"@solar-icons/svelte": "^2.7.0",
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/query-core": "^5.108.4",

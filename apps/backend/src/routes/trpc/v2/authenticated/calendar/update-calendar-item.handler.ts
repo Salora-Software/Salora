@@ -5,6 +5,7 @@ import { getOrganization } from '@/lib/general';
 import type { PrivateContext } from '@/middleware/trpc';
 import type { UpdateCalendarItemInput } from './update-calendar-item.schema';
 import { sendTemplateEmail } from "@/lib/email";
+import { resolveServicePriceForDate } from "@/lib/service-pricing";
 
 export const updateCalendarItemHandler = async ({
 	input: { id, startTime, endTime },
@@ -63,6 +64,15 @@ export const updateCalendarItemHandler = async ({
 		.update(schema.calendarItem)
 		.set({ startTime, endTime })
 		.where(eq(schema.calendarItem.id, id));
+
+	if (timeChanged && existingItem.booking) {
+		await db
+			.update(schema.booking)
+			.set({
+				price: resolveServicePriceForDate(existingItem.booking.service, startTime)
+			})
+			.where(eq(schema.booking.id, existingItem.booking.id));
+	}
 
 	if (
 		timeChanged &&

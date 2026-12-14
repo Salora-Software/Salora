@@ -3,6 +3,7 @@ import { schema, parseRequiredBookingFields } from "@salora/database";
 import { eq } from "drizzle-orm";
 
 import { base } from "../../bases/public";
+import { normalizeServicePricing } from "@/lib/service-pricing";
 import {
   getOrganizationInputSchema,
   getOrganizationOutputSchema,
@@ -49,13 +50,19 @@ export const getOrganizationHandler = base
         requiredBookingFields: parseRequiredBookingFields(
           organization.requiredBookingFields,
         ),
-        services: (organization.services || []).map((service) => ({
-          id: service.id,
-          name: service.name,
-          price: service.price ?? 0,
-          description: service.description,
-          duration: service.duration,
-        })),
+        services: (organization.services || []).map((service) => {
+          const pricing = normalizeServicePricing(service);
+
+          return {
+            id: service.id,
+            name: service.name,
+            price: pricing.price,
+            pendingPrice: pricing.pendingPrice,
+            pendingPriceEffectiveAt: pricing.pendingPriceEffectiveAt,
+            description: service.description,
+            duration: service.duration,
+          };
+        }),
         members: organization.members || [],
       };
     },

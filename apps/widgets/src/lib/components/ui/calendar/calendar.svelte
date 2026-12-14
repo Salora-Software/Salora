@@ -28,6 +28,7 @@
 		disableDaysOutsideMonth = false,
 		onPlaceholderChange = $bindable(() => {}),
 		getPercentageBooked = () => 0,
+		getPriceLabel = () => null,
 		...restProps
 	}: WithoutChildrenOrChild<CalendarPrimitive.RootProps> & {
 		buttonVariant?: ButtonVariant;
@@ -39,6 +40,7 @@
 		loading?: boolean;
 		day?: Snippet<[{ day: DateValue; outsideMonth: boolean }]>;
 		getPercentageBooked?: (date: DateValue) => number;
+		getPriceLabel?: (date: DateValue) => string | null;
 		notAvailable: boolean;
 	} = $props();
 
@@ -149,6 +151,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 											{#each month.weeks as weekDates (weekDates)}
 												<Calendar.GridRow class="mt-2 w-full justify-evenly gap-2">
 													{#each weekDates as date (date)}
+														{@const priceLabel = getPriceLabel(date)}
 														<Calendar.Cell class="relative w-full" {date} month={month.value}>
 															{#if day}
 																{@render day({
@@ -169,10 +172,21 @@ get along, so we shut typescript up by casting `value` to `never`.
 	  [&[data-disabled]]:bg-widget-calendar-bg/10
 	  [&[data-disabled]:hover]:!bg-widget-calendar-bg/10
 	  [&[data-selected]]:bg-widget-accent
-	  relative w-full
+	  relative min-h-8 w-full gap-0
 	  [&[data-selected]]:text-white
 	"
-																	/>
+																	>
+																		{#snippet children({ day: dayNumber })}
+																			<div class="relative z-10 leading-none">{dayNumber}</div>
+																			{#if priceLabel}
+																				<div
+																					class="relative z-10 text-[0.5625rem] font-semibold leading-tight tabular-nums"
+																				>
+																					{priceLabel}
+																				</div>
+																			{/if}
+																		{/snippet}
+																	</Calendar.Day>
 																</div>
 															{/if}
 														</Calendar.Cell>

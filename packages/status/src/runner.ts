@@ -1,11 +1,9 @@
-import {
-  aggregateStatus,
-  runChecks,
-  type D1Like,
-  type StatusEnv,
-} from "./checks";
+import { aggregateStatus, runChecks, type StatusEnv } from "./checks";
+import { resolveDb } from "./db";
+import { getUptimeSummary } from "./history";
 import {
   CRON_INTERVAL_SECONDS,
+  HISTORY_DAYS,
   STATUS_SCHEMA_VERSION,
   type EvaluatedStatus,
   type StatusCheckResult,
@@ -14,19 +12,10 @@ import {
   type StatusRunRow,
 } from "./types";
 
-/** Keep roughly a week of runs at a 5-minute interval. */
-const RETENTION_SECONDS = 7 * 24 * 60 * 60;
+/** Keep the full reporting window of runs (matches `HISTORY_DAYS`). */
+const RETENTION_SECONDS = HISTORY_DAYS * 24 * 60 * 60;
 
 const TABLE = "status_check_run";
-
-/**
- * Pick the D1 binding the same way the backend does: development uses `DB_DEV`
- * so a dev-configured Worker can never touch production data.
- */
-export function resolveDb(env: StatusEnv): D1Like | null {
-  const binding = env.NODE_ENV === "development" ? env.DB_DEV : env.DB;
-  return (binding as D1Like | undefined) ?? null;
-}
 
 /** Run the check registry and aggregate the result. */
 export async function evaluateStatus(env: StatusEnv): Promise<EvaluatedStatus> {
@@ -136,10 +125,13 @@ export async function getLatestRun(
   }
 }
 
-/** Full public report: live checks plus cron metadata. */
+/** Full public report: live checks plus cron + 90-day uptime history. */
 export async function buildStatusReport(env: StatusEnv): Promise<StatusReport> {
-  const evaluated = await evaluateStatus(env);
-  const latest = await getLatestRun(env);
+  const [evaluated, latest, uptime] = await Promise.all([
+    evaluateStatus(env),
+    getLatestRun(env),
+    getUptimeSummary(env),
+  ]);
 
   return {
     schemaVersion: STATUS_SCHEMA_VERSION,
@@ -156,6 +148,7 @@ export async function buildStatusReport(env: StatusEnv): Promise<StatusReport> {
           ).toISOString()
         : null,
     },
+    uptime,
   };
 }
 

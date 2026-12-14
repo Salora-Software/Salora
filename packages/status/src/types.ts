@@ -9,6 +9,9 @@ export const STATUS_SCHEMA_VERSION = 1 as const;
 /** How often the status cron runs, in seconds (must match `triggers.crons`). */
 export const CRON_INTERVAL_SECONDS = 300;
 
+/** Rolling window (in days) of run history kept and reported. */
+export const HISTORY_DAYS = 90;
+
 export type StatusLevel = "ok" | "degraded" | "down";
 
 export interface StatusCheckResult {
@@ -30,6 +33,33 @@ export interface StatusCronInfo {
   nextRunAt: string | null;
 }
 
+/** One day of history, Uptime-Kuma style. */
+export interface StatusDailyBucket {
+  /** UTC date, `YYYY-MM-DD`. */
+  date: string;
+  total: number;
+  ok: number;
+  degraded: number;
+  down: number;
+  /** `(total - down) / total * 100`, or `null` when there were no runs. */
+  uptimePercent: number | null;
+  avgDurationMs: number | null;
+}
+
+/** Rolling history summary backing the 90-day bars. */
+export interface StatusUptimeSummary {
+  periodDays: number;
+  totalRuns: number;
+  ok: number;
+  degraded: number;
+  down: number;
+  /** `(total - down) / total * 100`, or `null` when there were no runs. */
+  uptimePercent: number | null;
+  avgDurationMs: number | null;
+  /** Dense series, oldest first, one entry per day (no-data days included). */
+  daily: StatusDailyBucket[];
+}
+
 export interface StatusReport {
   schemaVersion: typeof STATUS_SCHEMA_VERSION;
   status: StatusLevel;
@@ -38,6 +68,7 @@ export interface StatusReport {
   environment: string;
   checks: StatusCheckResult[];
   cron: StatusCronInfo;
+  uptime: StatusUptimeSummary;
 }
 
 /** The live part of a report, before cron metadata is attached. */

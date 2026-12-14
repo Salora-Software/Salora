@@ -91,7 +91,7 @@
     },
     "apps/frontend": {
       "name": "frontend",
-      "version": "2.1.6",
+      "version": "2.2.0",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.1178.0",
         "@aws-sdk/s3-request-presigner": "^3.1178.0",

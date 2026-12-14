@@ -40,11 +40,13 @@ src/
 
 The backend exposes a public, machine-readable status page:
 
-- `GET /api/status` — health JSON (see `@salora/status` for the shape). Returns
-  `200` when `ok`/`degraded` and `503` when `down`, so uptime monitors can key
-  off the HTTP status.
-- `POST /api/status/run` — runs the checks and persists a run row. Gated by the
-  `STATUS_CRON_SECRET` header (`x-status-cron-secret`); used for manual triggers.
+- `GET /api/status` — health JSON covering three services (`app`, `widget`,
+  `mailing`), each with a live status and a 60-day uptime history (see
+  `@salora/status` for the shape). Returns `200` when `ok`/`degraded` and `503`
+  when any service is `down`, so uptime monitors can key off the HTTP status.
+- `POST /api/status/run` — runs the checks and persists a run row per service.
+  Gated by the `STATUS_CRON_SECRET` header (`x-status-cron-secret`); used for
+  manual triggers.
 
 Checks and persistence live in [`@salora/status`](../../packages/status) and are
 shared with the every-5-minutes cron Worker in

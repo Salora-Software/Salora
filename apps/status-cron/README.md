@@ -2,7 +2,8 @@
 
 Standalone Cloudflare Worker that runs the Salora health checks every 5 minutes
 via a [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
-and persists each run to the `status_check_run` D1 table.
+and persists one row per service (`app`, `widget`, `mailing`) to the
+`status_check_run` D1 table.
 
 The checks and persistence logic live in [`@salora/status`](../../packages/status),
 shared with the backend's public `GET /api/status` endpoint.

@@ -10,7 +10,11 @@ export const STATUS_SCHEMA_VERSION = 1 as const;
 export const CRON_INTERVAL_SECONDS = 300;
 
 /** Rolling window (in days) of run history kept and reported. */
-export const HISTORY_DAYS = 90;
+export const HISTORY_DAYS = 60;
+
+/** The services tracked independently in the status report. */
+export const STATUS_SERVICES = ["app", "widget", "mailing"] as const;
+export type StatusService = (typeof STATUS_SERVICES)[number];
 
 export type StatusLevel = "ok" | "degraded" | "down";
 
@@ -46,7 +50,7 @@ export interface StatusDailyBucket {
   avgDurationMs: number | null;
 }
 
-/** Rolling history summary backing the 90-day bars. */
+/** Rolling history summary backing the daily bars. */
 export interface StatusUptimeSummary {
   periodDays: number;
   totalRuns: number;
@@ -60,18 +64,26 @@ export interface StatusUptimeSummary {
   daily: StatusDailyBucket[];
 }
 
-export interface StatusReport {
-  schemaVersion: typeof STATUS_SCHEMA_VERSION;
+/** Live status + history for a single service. */
+export interface StatusServiceReport {
+  name: StatusService;
   status: StatusLevel;
-  /** ISO timestamp of when the live checks were evaluated. */
-  timestamp: string;
-  environment: string;
   checks: StatusCheckResult[];
   cron: StatusCronInfo;
   uptime: StatusUptimeSummary;
 }
 
-/** The live part of a report, before cron metadata is attached. */
+export interface StatusReport {
+  schemaVersion: typeof STATUS_SCHEMA_VERSION;
+  /** Worst status across all services. */
+  status: StatusLevel;
+  /** ISO timestamp of when the live checks were evaluated. */
+  timestamp: string;
+  environment: string;
+  services: StatusServiceReport[];
+}
+
+/** The live part of a single service, before cron metadata is attached. */
 export interface EvaluatedStatus {
   status: StatusLevel;
   timestamp: string;
@@ -81,6 +93,7 @@ export interface EvaluatedStatus {
 
 /** A persisted `status_check_run` row. */
 export interface StatusRunRow {
+  service: StatusService;
   startedAt: number;
   finishedAt: number;
   durationMs: number;

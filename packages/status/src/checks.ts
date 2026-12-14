@@ -23,6 +23,7 @@ export interface StatusEnv {
   NODE_ENV?: string;
   DB?: unknown;
   DB_DEV?: unknown;
+  PUBLIC_CDN_URL?: string;
   MAIL_EMAIL_SENDER?: string;
   MAIL_FALLBACK_SERVER?: string;
   MAIL_FALLBACK_PORT?: string;
@@ -31,7 +32,7 @@ export interface StatusEnv {
 }
 
 export interface CheckContext {
-  db: D1Like;
+  db: D1Like | null;
   env: StatusEnv;
 }
 
@@ -71,8 +72,9 @@ async function runCheck(
 }
 
 async function checkDatabase(ctx: CheckContext): Promise<StatusCheckResult> {
+  const db = ctx.db as D1Like;
   const result = await runCheck("database", async () => {
-    await ctx.db.prepare("SELECT 1 AS ok").first<{ ok: number }>();
+    await db.prepare("SELECT 1 AS ok").first<{ ok: number }>();
     return { status: "ok", message: null };
   });
 
@@ -87,8 +89,9 @@ async function checkDatabase(ctx: CheckContext): Promise<StatusCheckResult> {
 }
 
 async function checkSchema(ctx: CheckContext): Promise<StatusCheckResult> {
+  const db = ctx.db as D1Like;
   return runCheck("schema", async () => {
-    const { results } = await ctx.db
+    const { results } = await db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
       .all<{ name: string }>();
 
@@ -133,11 +136,64 @@ function checkConfig(ctx: CheckContext): StatusCheckResult {
   };
 }
 
-/** Registry of status checks. Add a new check by appending it here. */
-export async function runChecks(
+/** `app` service: database connectivity, schema presence and config. */
+export async function runAppChecks(
   ctx: CheckContext,
 ): Promise<StatusCheckResult[]> {
+  if (!ctx.db) {
+    return [
+      {
+        name: "database",
+        status: "down",
+        durationMs: 0,
+        message: "database binding is not available",
+      },
+    ];
+  }
+
   return [await checkDatabase(ctx), await checkSchema(ctx), checkConfig(ctx)];
+}
+
+async function checkCdn(ctx: CheckContext): Promise<StatusCheckResult> {
+  return runCheck("cdn", async () => {
+    const url = ctx.env.PUBLIC_CDN_URL;
+    if (!url) {
+      return {
+        status: "degraded",
+        message: "PUBLIC_CDN_URL is not configured",
+      };
+    }
+
+    // Any non-5xx response proves the CDN edge is reachable; the root path may
+    // legitimately 404, so only server errors / network failures count as down.
+    const response = await fetch(url, { method: "GET" });
+    if (response.status >= 500) {
+      return {
+        status: "down",
+        message: `CDN responded with ${response.status}`,
+      };
+    }
+    return { status: "ok", message: null };
+  });
+}
+
+/** `widget` service: the booking widget is served from the CDN. */
+export async function runWidgetChecks(
+  ctx: CheckContext,
+): Promise<StatusCheckResult[]> {
+  return [await checkCdn(ctx)];
+}
+
+/** `mailing` service: delivery is handled by Cloudflare, so it is always up. */
+export function runMailingChecks(): StatusCheckResult[] {
+  return [
+    {
+      name: "cloudflare-email",
+      status: "ok",
+      durationMs: 0,
+      message: "delivery handled by Cloudflare",
+    },
+  ];
 }
 
 /** Overall level: any `down` -> down, else any `degraded` -> degraded. */

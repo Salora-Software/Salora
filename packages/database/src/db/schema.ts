@@ -639,7 +639,8 @@ export const communicationSetting = sqliteTable(
 
 /**
  * Persisted result of a status health-check run (see `@salora/status`).
- * Written by the every-5-minutes cron, read by the public `/api/status`.
+ * One row per service per cron run, written by the every-5-minutes cron and
+ * read by the public `/api/status`.
  */
 export const statusCheckRun = sqliteTable(
   "status_check_run",
@@ -647,6 +648,7 @@ export const statusCheckRun = sqliteTable(
     id: text("id")
       .primaryKey()
       .$defaultFn(() => createId()),
+    service: text().default("app").notNull(),
     startedAt: integer({ mode: "timestamp" }).notNull(),
     finishedAt: integer({ mode: "timestamp" }).notNull(),
     durationMs: integer().notNull(),
@@ -664,5 +666,10 @@ export const statusCheckRun = sqliteTable(
     source: text().notNull(),
     error: text(),
   },
-  (table) => [index("status_check_run_started_at_idx").on(table.startedAt)],
+  (table) => [
+    index("status_check_run_service_started_at_idx").on(
+      table.service,
+      table.startedAt,
+    ),
+  ],
 );

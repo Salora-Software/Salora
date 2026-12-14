@@ -3,6 +3,7 @@ import { resolveDb } from "./db";
 import {
   HISTORY_DAYS,
   type StatusDailyBucket,
+  type StatusService,
   type StatusUptimeSummary,
 } from "./types";
 
@@ -58,12 +59,13 @@ function emptySummary(): StatusUptimeSummary {
 }
 
 /**
- * Aggregate the last `HISTORY_DAYS` of runs into a dense daily series plus
- * overall totals. Uptime counts anything that is not `down` as up, so a
- * `degraded` run does not reduce uptime.
+ * Aggregate the last `HISTORY_DAYS` of runs for one service into a dense daily
+ * series plus overall totals. Uptime counts anything that is not `down` as up,
+ * so a `degraded` run does not reduce uptime.
  */
 export async function getUptimeSummary(
   env: StatusEnv,
+  service: StatusService,
 ): Promise<StatusUptimeSummary> {
   const db = resolveDb(env);
   if (!db) return emptySummary();
@@ -80,11 +82,11 @@ export async function getUptimeSummary(
                 COUNT(*) AS total,
                 SUM(durationMs) AS totalDurationMs
          FROM ${TABLE}
-         WHERE startedAt >= ?
+         WHERE service = ? AND startedAt >= ?
          GROUP BY day
          ORDER BY day ASC`,
       )
-      .bind(since)
+      .bind(service, since)
       .all<DailyRow>();
 
     const byDay = new Map(results.map((row) => [row.day, row]));

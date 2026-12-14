@@ -21,6 +21,7 @@
     "@salora/mailer": "workspace:*",
     "@salora/scheduler": "workspace:*",
     "@salora/shared-types": "workspace:*",
+    "@salora/status": "workspace:*",
     "@trpc/server": "^11.32.0",
     "better-auth": "^1.7.28",
     "cuid": "^3.0.0",

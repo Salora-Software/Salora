@@ -19,6 +19,7 @@ import { createBetterAuthRoutes } from "@/routes/auth";
 import { createORPCRoutes } from "@/routes/orpc";
 import { createTrpcRoutes } from "@/routes/trpc";
 import { createScalarRoutes } from "@/routes/scalar";
+import { createStatusRoutes } from "@/routes/status";
 import { createAuth } from "@salora/auth";
 
 export type AuthInstance = ReturnType<typeof createAuth>;
@@ -75,6 +76,7 @@ export function createApp(env: Env, options: CreateAppOptions = {}) {
   createTrpcRoutes(router, options.basePath);
   createORPCRoutes(router, options.basePath);
   createScalarRoutes(router, options.basePath);
+  createStatusRoutes(router);
   registerEvents(router);
   return router;
 }

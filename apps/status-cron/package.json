@@ -1,0 +1,20 @@
+{
+  "name": "status-cron",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy --env prod",
+    "deploy:dev": "wrangler deploy --env dev",
+    "types": "wrangler types"
+  },
+  "dependencies": {
+    "@salora/status": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.168.0"
+  }
+}

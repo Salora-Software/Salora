@@ -636,3 +636,33 @@ export const communicationSetting = sqliteTable(
       .onDelete("cascade"),
   ],
 );
+
+/**
+ * Persisted result of a status health-check run (see `@salora/status`).
+ * Written by the every-5-minutes cron, read by the public `/api/status`.
+ */
+export const statusCheckRun = sqliteTable(
+  "status_check_run",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    startedAt: integer({ mode: "timestamp" }).notNull(),
+    finishedAt: integer({ mode: "timestamp" }).notNull(),
+    durationMs: integer().notNull(),
+    status: text().notNull(),
+    checks: text({ mode: "json" })
+      .$type<
+        Array<{
+          name: string;
+          status: string;
+          durationMs: number;
+          message: string | null;
+        }>
+      >()
+      .notNull(),
+    source: text().notNull(),
+    error: text(),
+  },
+  (table) => [index("status_check_run_started_at_idx").on(table.startedAt)],
+);

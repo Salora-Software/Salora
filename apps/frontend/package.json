@@ -6,8 +6,8 @@
 	"scripts": {
 		"dev": "bunx --bun vite dev --host",
 		"dev:worker": "bunx --bun vite dev --host",
-		"build": "bunx vite build",
-		"build:worker": "bunx vite build",
+		"build": "bunx vite build && node ../../scripts/inject-scheduled.mjs",
+		"build:worker": "bunx vite build && node ../../scripts/inject-scheduled.mjs",
 		"buildWidget": "vite build --config vite.widget.config.js",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",

@@ -6,6 +6,13 @@
   "compatibility_date": "2026-03-20",
   "upload_source_maps": true,
   "compatibility_flags": ["nodejs_compat"],
+  // Runs the status health checks every 5 minutes. The `scheduled()` handler is
+  // injected into the built SvelteKit worker by scripts/inject-scheduled.mjs
+  // (see `build:worker` in apps/frontend/package.json).
+  // Triggers are NOT inherited by named envs, so they are repeated below.
+  "triggers": {
+    "crons": ["*/5 * * * *"],
+  },
   "assets": {
     "binding": "ASSETS",
     "directory": "apps/frontend/.svelte-kit/cloudflare",
@@ -44,6 +51,9 @@
   "env": {
     "prod": {
       "name": "salora-frontend",
+      "triggers": {
+        "crons": ["*/5 * * * *"],
+      },
       "vars": {
         "DEPLOY_TARGET": "worker",
         "SKIP_DEPENDENCY_INSTALL": "true",
@@ -65,6 +75,9 @@
     },
     "dev": {
       "name": "salora-dev",
+      "triggers": {
+        "crons": ["*/5 * * * *"],
+      },
       "vars": {
         "DEPLOY_TARGET": "worker",
         "SKIP_DEPENDENCY_INSTALL": "true",

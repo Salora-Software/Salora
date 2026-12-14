@@ -21,6 +21,7 @@
 		validateBookingStep,
 		saveContactToLocalStorage,
 		loadContactFromLocalStorage,
+		resolveServicePriceForDate,
 		type BookingValues,
 		type BookingButton
 	} from '$lib/booking-utils.js';
@@ -174,6 +175,24 @@
 	let selectedService = $derived(
 		branch?.services.find((service: any) => service.id === bookingState.appointment.value)
 	);
+
+	function formatDayPrice(value: number) {
+		const amount = value.toLocaleString('nl-NL', {
+			minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+			maximumFractionDigits: 2
+		});
+		return `€${amount}`;
+	}
+
+	// Show the price that applies to a given calendar day. Only relevant when
+	// the selected service has a scheduled ("vanaf") price change, so we return
+	// nothing otherwise.
+	function getDayPriceLabel(date: DateValue): string | null {
+		if (!selectedService || selectedService.pendingPrice == null) return null;
+
+		const appointmentStart = date.toDate(branch?.timeZone || 'utc');
+		return formatDayPrice(resolveServicePriceForDate(selectedService, appointmentStart));
+	}
 
 	// Reinvented: Get timeslots for a specific date (no caching)
 	function getTimeSlotsForDate(date: DateValue) {
@@ -392,6 +411,7 @@
 									bind:value={bookingState.date.calendarValue}
 									bind:placeholder={bookingState.date.placeholder}
 									{getPercentageBooked}
+									getPriceLabel={getDayPriceLabel}
 									onValueChange={async (value) => {
 										if (!value) return;
 										bookingState.date.loading = true;
